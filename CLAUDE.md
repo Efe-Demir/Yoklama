@@ -13,7 +13,7 @@ iPhone'da ana ekrana ekli olarak kullanılıyor. `main`'e push etmek canlıya al
 - **Kodu basit tut.** İşi gören en kısa ve okunur çözümü yaz, hazır tarayıcı fonksiyonu varsa onu kullan. Basit iş için fazladan katman veya yüz satırlık kod ekleme.
 - **Güvenlik açığı bırakma.** Kullanıcıdan veya yedekten gelen metni ekrana `esc()` ile bas. Yeni ayar alanını `okData()` kontrolüne ekle. Token ekrana, yedeğe veya konsola yazılmaz.
 - Onay almadan istenenin dışında bir şey değiştirme.
-- Her push'ta `index.html` içindeki `VERSION` sayısını ve tarihini artır. Sağ üst köşede görünür, telefona güncelleme geldi mi oradan anlaşılır.
+- Her push'ta `index.html` içindeki `VERSION` sayısını ve tarihini artır. Ayarlar sayfasının altında görünür, telefona güncelleme geldi mi oradan anlaşılır.
 - Push etmeden önce:
   1. Sayfayı tarayıcıda aç, konsol hatası olmadığını ve eski kayıtların doğru yüklendiğini kontrol et.
   2. Şunları da dene: eski biçim kayıt, boş uygulama, bozuk ve zararlı yedek dosyası, geçersiz girişler, sayfayı yenileme, telefon genişliği, iki tema.
@@ -27,7 +27,7 @@ iPhone'da ana ekrana ekli olarak kullanılıyor. `main`'e push etmek canlıya al
 {
   history:  { "<ders id>": { course, weeks: { "<hafta no>": saat }, attendedBase, limit } },
   entries:  { "YYYY-MM-DD": { date, week, savedAt, items: { "<ders id>": { sched, attended, status, off } } } },
-  settings: { id, name, start, weeks, track, courses: [ { id, name, slots: [{ day, start, h }], mode, pct, pctWeeks, limit, off, deleted, old }  ] },
+  settings: { id, name, start, weeks, track, holidays: [{ start, end, name, from }], courses: [ { id, name, slots: [{ day, start, h }], mode, pct, pctWeeks, limit, off, deleted, old }  ] },
   terms:    [ { history, entries, settings } ]
 }
 ```
@@ -42,7 +42,7 @@ iPhone'da ana ekrana ekli olarak kullanılıyor. `main`'e push etmek canlıya al
 - `courses.old`: `[{ until, slots }]`, `until` gününden önce geçerli olan eski program. Program dönem ortasında değişmediyse yoktur.
 - `courses.mode`: `pct` (yüzde) veya `hours` (elle saat). `courses.off`: "Ders yok" için hazır gelen şık.
 
-Diğer anahtarlar: `yoklama_cloud`, `yoklama_calmode` (takvim görünümü), `yoklama_v1_eski` (yeni yapıya geçmeden önceki kaydın kopyası), `yoklama_v1_bozuk` (okunamayan kaydın kopyası).
+Diğer anahtarlar: `yoklama_cloud`, `yoklama_calmode` (takvim görünümü), `yoklama_tema` (`light` / `dark`, yoksa telefonun ayarı), `yoklama_v1_eski` (yeni yapıya geçmeden önceki kaydın kopyası), `yoklama_v1_bozuk` (okunamayan kaydın kopyası).
 
 ### Eski kayıtlar
 
@@ -76,6 +76,7 @@ Haftalık tabloda bir hücre değişince, o haftanın günlük kayıtlarından g
 - Bugün ve sonrası, ders ders bakılır: sadece kaydı girilmiş ders sayılır.
 - Haftalık takvimde gün başlığı o günün bütün derslerini, ders kutusu sadece o dersi açar. Tek ders kaydedilince günün diğer dersleri işaretlenmemiş kalır, gün "İşaretlenmemiş günler"de durur.
 - Geçmişte işaretlenmemiş günler sayılır, yani o derslere girilmiş kabul edilir.
+- Tatil günlerinde program boş kabul edilir: saat sayılmaz, işaretleme istenmez. O güne kayıt girilmişse kayıt yine sayılır. Hak değişmez. `from` varsa yarım gündür: sadece o saatten sonra başlayan ders saatleri düşer.
 - Program dönem ortasında değiştiyse her gün, o tarihte geçerli olan programa göre sayılır. "Tüm dönem" seçilirse geçmişteki işaretlenmemiş günler de yeni programa göre sayılır.
 - Kaydı olan günde programdaki değil kayıttaki ders saati geçerlidir.
 
@@ -106,7 +107,11 @@ Yeni derste varsayılan %30 ve 12 haftadır. Buradaki hafta sayısı dönemin ha
 kalan = hak − devamsızlık
 ```
 
-Kart rengi: kalan ≤ 2 ise kırmızı, kalan ≤ hakkın yarısı ise sarı, diğer durumda yeşil. Kalan eksiye düşerse "AŞILDI" yazar.
+Kutu rengi: kalan ≤ 2 ise kırmızı, kalan ≤ hakkın yarısı ise sarı, diğer durumda yeşil. Hak aşılırsa sayı eksi görünür.
+
+Derse dokununca çıkan "N kez daha gelmeyebilirsin" yazısı: bugünden sonraki işaretlenmemiş ders günleri sırayla toplanır, kalan hakkı aşmadan kaç tanesi sığıyorsa o yazılır.
+
+Takvimde gelecek derse dokunmak "gelmezsem ne olur" hesabıdır, hiçbir şey kaydetmez.
 
 ### 5. "Ders yok" şıkları
 
@@ -119,6 +124,17 @@ Dersten derse değiştiği için "Ders yok" seçilince üç şık çıkar. Hazı
 | Devamsızlık say | O saatler devamsızlığa yazılır | 52 | 29 | 23 |
 
 Hiçbiri hakkı değiştirmez.
+
+## Tasarım
+
+Renkli kutular ve çetele. Alt sekmeler: Bugün, Takvim, Dönem, Ayarlar. Ekranlar sade kalsın, ayrıntı dokununca açılsın.
+
+- Tasarım değişikliği önce görsel demo olarak gösterilir, onaydan sonra koda geçer.
+- Çetelede kırmızı çizgi kaçırılan 1 saat, yeşil nokta eksiksiz girilen haftadır. 5 saatten fazlası sayı olarak yazılır. Tatile denk gelen ders kutusu taralıdır.
+- Takvim parmakla kaydırılır. Bulut yedeği 3 gündür alınamadıysa Bugün ekranında uyarı çıkar.
+- Renkler `:root` içindeki değişkenlerden gelir, açık ve koyu tema birlikte güncellenir. Yeşil = girdim veya rahat, sarı = kısmen veya dikkat, kırmızı = devamsızlık veya sınırda.
+- Dokunulan alan en az 44 px olsun. Paneller `sheet()` ile açılır.
+- Kaydeden her işlem `toast('…', true)` ile "Geri al" gösterir. `saveLocal()` bir önceki hali tutar, `undo()` onu geri yükler.
 
 ## Kontrol örnekleri
 
