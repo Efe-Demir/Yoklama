@@ -71,13 +71,14 @@ input,select,textarea{font-size:16px!important}
 table{table-layout:fixed;border-collapse:separate;border-spacing:0;width:100%;font-size:14px}
 th,td{padding:0;height:34px;text-align:center;border-bottom:1px solid var(--rule);min-width:46px}
 th{padding:0 3px;overflow-wrap:anywhere;font-size:11.5px;line-height:1.15;font-weight:700;height:36px}
-td:first-child,th:first-child{position:sticky;left:0;z-index:1;background:var(--bg);width:48px;min-width:48px;text-align:left;font-size:13px;color:var(--muted);border-right:1.5px solid color-mix(in srgb,var(--crit) 55%,transparent)}
+td:first-child,th:first-child{position:sticky;left:0;z-index:1;background:var(--bg);width:68px;min-width:68px;text-align:left;font-size:13px;color:var(--muted);border-right:1.5px solid color-mix(in srgb,var(--crit) 55%,transparent)}
 td[data-wk]{cursor:pointer} tr.cur td{background:var(--surface2)}
 #table td.tatil{background:repeating-linear-gradient(135deg,var(--line) 0 3px,transparent 3px 8px)}
 .ct{display:flex;align-items:center;justify-content:center;gap:3px;height:100%}
 .ct em{width:2.5px;height:17px;border-radius:2px;background:var(--crit);transform:rotate(8deg)} .ct i{width:6px;height:6px;border-radius:50%;background:var(--ok)}
 .cr{color:var(--crit)}
 tr.att td,tr.abs td,tr.left td{border-bottom:0;font-weight:700;height:30px} tr.att td:not(:first-child){color:var(--ok)} tr.abs td:not(:first-child){color:var(--crit)}
+#table tr:is(.att,.abs,.left) td:first-child{font-size:12px}
 tr.left td:not(:first-child){font-family:var(--font-display);font-size:20px;height:38px} tr.left .ok{color:var(--ok)} tr.left .warn{color:var(--warn)} tr.left .crit{color:var(--crit)}
 
 /* günlük */
@@ -218,7 +219,7 @@ button.srow{width:100%;text-align:left} .srow .btn{background:var(--bg)} .srow .
 <div id="sheetHost"></div>
 
 <script>
-const VERSION='v6 · 31.12.2026'; // her push'ta artır
+const VERSION='v7 · 31.12.2026'; // her push'ta artır
 // 2026 güz programı: sadece ayarsız eski kayıtları yeni yapıya taşırken kullanılır
 const LEGACY_ID='2026-guz';
 const LEGACY={id:LEGACY_ID,name:'2026 Güz',start:'2026-09-14',weeks:14,track:'2026-10-14',courses:[
@@ -429,10 +430,10 @@ function render(){
     return `<button class="bx ${level(left,lim)}" data-act="info" data-v="${esc(c)}" type="button"><span class="q2"><b>${esc(n)}</b><span class="n">${left<0?'−'+-left:left}</span></span><span class="r2"><span>Girilen</span><span><span class="att">${att[c]}</span> / <span class="all">${all[c]}</span></span><span>Devamsızlık</span><span><span class="used">${tot[c]}</span> / <span class="lim">${lim}</span></span></span></button>`}).join('');
   // çetele: kırmızı çizgi = kaçırılan 1 saat, yeşil nokta = eksiksiz girilen hafta
   const mark=(v,s)=>v>5?`<b class="cr">${v}</b>`:v?'<em></em>'.repeat(v):s?'<i></i>':'';
-  let tb=`<table style="min-width:${48+COURSES.length*50}px">`+'<thead><tr><th></th>'+COURSES.map(x=>`<th>${esc(x.n.replace(/(\d+)/,' $1'))}</th>`).join('')+'</tr></thead><tbody>';
+  let tb=`<table style="min-width:${68+COURSES.length*48}px">`+'<thead><tr><th></th>'+COURSES.map(x=>`<th>${esc(x.n.replace(/(\d+)/,' $1'))}</th>`).join('')+'</tr></thead><tbody>';
   for(let i=1;i<=WEEKS;i++)tb+=`<tr class="${i===wk?'cur':''}"><td>${i}.</td>`+COURSES.map(({c})=>{const v=abs[c][i]||0;return `<td${holidayHit(c,i)?' class="tatil"':''}${i<=wk?` tabindex="0" role="button" data-wk="${esc(c)}|${i}"`:''} aria-label="${i}. hafta, ${v} saat kaçtı"><span class="ct">${mark(v,wsch[c][i])}</span></td>`}).join('')+'</tr>';
   const row=(cls,l,f)=>`<tr class="${cls}"><td>${l}</td>${COURSES.map(x=>`<td class="${level(x.lim-tot[x.c],x.lim)}">${f(x)}</td>`).join('')}</tr>`;
-  $('table').innerHTML=tb+row('att','Girdin',x=>att[x.c])+row('abs','Kaçan',x=>tot[x.c])+row('left','Kalan',x=>x.lim-tot[x.c])+'</tbody></table>';
+  $('table').innerHTML=tb+row('att','Girdin',x=>att[x.c])+row('abs','Devamsızlık',x=>tot[x.c])+row('left','Kalan',x=>x.lim-tot[x.c])+'</tbody></table>';
   $('termInfo').textContent=`${settings.name}, ${WEEKS} hafta`;$('courseInfo').textContent=COURSES.length+' ders';
   renderCal();
   // günlük
