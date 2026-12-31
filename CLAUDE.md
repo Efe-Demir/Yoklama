@@ -55,9 +55,9 @@ Diğer anahtarlar: `yoklama_cloud`, `yoklama_gcal` (Google Takvim linki `url`, s
 
 ### Google Takvim
 
-- Tek yönlüdür: uygulama → kullanıcının kendi Apps Script'i → "Dersler" takvimi. Script'in metni koddaki `GCODE`'dur, kullanıcı onu kendi Google hesabına bir kere yapıştırır.
-- `calList()` gidilecek dersleri verir. Tatil, "Ders yok" ve hiç girilmeyen ders listede olmaz, bu yüzden Google'dan da silinir. Liste değişmediyse gönderilmez.
-- Script sadece bugünden sonrasına ve açıklaması "Yoklama Defteri" olan etkinliklere dokunur.
+- Tek yönlüdür: uygulama → kullanıcının kendi Apps Script'i → kullanıcının var olan "Lesson" takvimi. Kullanıcı bu takvime kendi çalışma saatlerini de yazar, onlara dokunulmaz. Dersler "MECE 303 Ders" gibi adlandırılır. Script'in metni koddaki `GCODE`'dur, kullanıcı onu kendi Google hesabına bir kere yapıştırır.
+- `calList()` bütün dönemlerin derslerini verir, geçmiş dahil. Bunun için dönemleri sırayla aktif yapıp eski haline döndürür. Tatil, "Ders yok" ve hiç girilmeyen ders listede olmaz, bu yüzden Google'dan da silinir. Liste değişmediyse gönderilmez.
+- Script sadece açıklaması "Yoklama Defteri" olan etkinliklere dokunur.
 - Link şifre gibidir: yedeğe, konsola ve repoya yazılmaz. `GCODE` değişirse kullanıcının Google'da yeni sürüm dağıtması gerekir, mecbur kalmadıkça değiştirme.
 
 ### Eski kayıtlar

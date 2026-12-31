@@ -224,7 +224,7 @@ button.srow{width:100%;text-align:left} .srow .btn{background:var(--bg)} .srow .
 <div id="sheetHost"></div>
 
 <script>
-const VERSION='v8 · 31.12.2026'; // her push'ta artır
+const VERSION='v9 · 31.12.2026'; // her push'ta artır
 // 2026 güz programı: sadece ayarsız eski kayıtları yeni yapıya taşırken kullanılır
 const LEGACY_ID='2026-guz';
 const LEGACY={id:LEGACY_ID,name:'2026 Güz',start:'2026-09-14',weeks:14,track:'2026-10-14',courses:[
@@ -686,42 +686,45 @@ const GCODE=String.raw`function doPost(e) {
   let sonuc = { ok: true };
   try {
     kilit.waitLock(60000);
-    const { from, list } = JSON.parse(e.postData.contents), ayar = PropertiesService.getScriptProperties();
-    let takvim = ayar.getProperty('takvim') && CalendarApp.getCalendarById(ayar.getProperty('takvim'));
-    if (!takvim) {
-      takvim = CalendarApp.createCalendar('Dersler', { timeZone: 'Europe/Istanbul' });
-      ayar.setProperty('takvim', takvim.getId());
-    }
+    const { from, dersler } = JSON.parse(e.postData.contents);
+    const takvim = CalendarApp.getAllOwnedCalendars().find(c => /^lessons?$/i.test(c.getName().trim()));
+    if (!takvim) throw new Error('Google\'da "lesson" adlı takvim bulunamadı');
     const tarih = s => new Date(s + ':00+03:00'), bas = tarih(from + 'T00:00'), yeni = {};
-    for (const [ad, a, b] of list) yeni[[ad, +tarih(a), +tarih(b)].join('|')] = [ad, tarih(a), tarih(b)];
-    // Aynı olanlara dokunma, artık olmayanları sil, eksikleri ekle
-    for (const x of takvim.getEvents(bas, new Date(+bas + 400 * 864e5))) {
+    let son = +bas;
+    for (const [ad, a, b] of dersler) son = Math.max(son, +tarih(b)), yeni[[ad, +tarih(a), +tarih(b)].join('|')] = [ad, tarih(a), tarih(b)];
+    // Sadece uygulamanın ekledikleri: aynı olanlar kalır, artık olmayanlar silinir, eksikler eklenir
+    for (const x of takvim.getEvents(bas, new Date(son + 400 * 864e5))) {
       if (x.getDescription() !== not || x.getStartTime() < bas) continue;
       const k = [x.getTitle(), +x.getStartTime(), +x.getEndTime()].join('|');
       if (yeni[k]) delete yeni[k]; else x.deleteEvent();
     }
     for (const [ad, a, b] of Object.values(yeni)) takvim.createEvent(ad, a, b, { description: not });
-  } catch (h) { sonuc = { ok: false, error: String(h) }; }
+  } catch (h) { sonuc = { ok: false, error: h.message }; }
   finally { kilit.releaseLock(); }
   return ContentService.createTextOutput(JSON.stringify(sonuc)).setMimeType(ContentService.MimeType.JSON);
 }`;
 function gCfg(){try{return JSON.parse(localStorage.getItem(GK)||'null')}catch(e){return null}}
-// Gidilecek dersler: iptal edilen ve gelinmeyen ders listede olmaz
-function calList(){const L=[],at=(d,m)=>{const e=new Date(d);e.setDate(e.getDate()+Math.floor(m/1440));return keyOf(e)+'T'+fromMin(m%1440)};
-  for(const d=new Date(TERM_START);inTerm(d);d.setDate(d.getDate()+1)){const rec=(entries[keyOf(d)]||{}).items||{};
-    for(const s of slotsOf(d)){const it=rec[s.c];if(!it||it.status!=='off'&&calc(it).a)L.push([nameOf(s.c),at(d,s.m),at(d,s.m+s.h*60-10)])}}
+// Bütün dönemlerin gidilen ve gidilecek dersleri: iptal edilen ve gelinmeyen ders listede olmaz
+function calList(){const L=[],now={history,entries,settings};
+  for(const t of [...terms,now]){({history,entries,settings}=t);applySettings();L.push(...termLessons())} // son sıradaki aktif dönem, her şey eski haline döner
   return L}
-async function syncCal(){const g=gCfg();if(!g||gBusy)return;const L=calList(),now=JSON.stringify(L),from=keyOf(logicalToday());if(now===g.sent)return;
+function termLessons(){const L=[],at=(d,m)=>{const e=new Date(d);e.setDate(e.getDate()+Math.floor(m/1440));return keyOf(e)+'T'+fromMin(m%1440)};
+  for(const d=new Date(TERM_START);inTerm(d);d.setDate(d.getDate()+1)){const rec=(entries[keyOf(d)]||{}).items||{};
+    for(const s of slotsOf(d)){const it=rec[s.c];if(!it||it.status!=='off'&&calc(it).a)L.push([nameOf(s.c).replace(/([^\d\s])(\d)/,'$1 $2')+' Ders',at(d,s.m),at(d,s.m+s.h*60-10)])}}
+  return L}
+async function syncCal(){const g=gCfg();if(!g||gBusy)return;const L=calList(),now=JSON.stringify(L),first=new Date(Math.min(...[settings,...terms.map(t=>t.settings)].map(s=>fromKey(s.start))));if(now===g.sent)return;
+  first.setDate(first.getDate()-120); // dönem başlangıcı ileri alınırsa eski dersler de silinsin
+ 
   gBusy=true;gErr='';renderGcal();
-  try{const o=await(await fetch(g.url,{method:'POST',body:JSON.stringify({from,list:L.filter(x=>x[1]>=from)})})).json();if(!o.ok)throw new Error(o.error);
+  try{const o=await(await fetch(g.url,{method:'POST',body:JSON.stringify({from:keyOf(first),dersler:L})})).json();if(!o.ok){gErr=/iterable/.test(o.error)?'Google\'daki kod eski, yenisini yapıştır':String(o.error);throw 0}
     if((gCfg()||{}).url===g.url)localStorage.setItem(GK,JSON.stringify({url:g.url,sent:now,last:Date.now()}))}
-  catch(e){gErr='Gönderilemedi, uygulama açılınca yeniden denenir'}
+  catch(e){gErr=gErr||'Gönderilemedi, yeniden denenecek';clearTimeout(gTimer);gTimer=setTimeout(syncCal,60000)}
   gBusy=false;renderGcal();if(!gErr)syncCal()}
 function renderGcal(){const g=gCfg(),d=g&&g.last&&new Date(g.last);$('gcalLbl').textContent=!g?'Kapalı':gBusy?'Gönderiliyor…':gErr||(d?'Güncellendi: '+d.getDate()+' '+MONTHS[d.getMonth()]+' '+pad(d.getHours())+':'+pad(d.getMinutes()):'Açık')}
 function saveGcal(){const url=$('gcal-url').value.trim();if(!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(url)){toast('Link /exec ile bitmeli');return}
   try{localStorage.setItem(GK,JSON.stringify({url}))}catch(e){toast('Kaydedilemedi: telefon hafızası dolu veya kapalı');return}closeSheet();toast('Dersler Google Takvim\'e gönderiliyor');syncCal()}
 function openGcal(){const g=gCfg();sheet('Google Takvim',`<h3>Google Takvim</h3>
-  <div class="q">Derslerin Google'da "Dersler" adlı ayrı bir takvime yazılır. İptal olan ve gelmeyeceğin dersler oradan silinir. Kurulum bir kere yapılır, bilgisayarda daha kolaydır.</div>
+  <div class="q">Derslerin Google'daki "lesson" takvimine "MECE 303 Ders" gibi yazılır. İptal olan ve gelmediğin dersler oradan silinir, senin eklediklerine dokunulmaz. Kurulum bir kere yapılır, bilgisayarda daha kolaydır.</div>
   <ol class="q" style="margin:0;padding-left:20px"><li>"Kodu kopyala"ya bas.</li><li>script.google.com'da yeni proje aç, içindekini silip kodu yapıştır, kaydet.</li><li>Dağıt → Yeni dağıtım → Web uygulaması. Yürüten: ben. Erişimi olan: herkes.</li><li>İzin ver, çıkan linki buraya yapıştır.</li></ol>
   <button class="btn" type="button" data-act="gcopy">Kodu kopyala</button>
   <label class="srow" for="gcal-url"><b>Link</b><input id="gcal-url" type="url" style="width:70%;text-align:left" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="https://script.google.com/…/exec" value="${esc(g?g.url:'')}"></label>
