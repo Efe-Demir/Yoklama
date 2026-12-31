@@ -62,7 +62,7 @@ input,select,textarea{font-size:16px!important}
 .bx.ok{background:var(--ok-bg);color:var(--ok)} .bx.warn{background:var(--warn-bg);color:var(--warn)} .bx.crit{background:var(--crit-bg);color:var(--crit)}
 .bx b{font-size:15px;font-weight:700;overflow-wrap:anywhere}
 .q2{display:flex;justify-content:space-between;align-items:flex-start;gap:8px} .q2 b{min-width:0}
-.r2{display:grid;grid-template-columns:1fr auto;gap:2px 6px;font-size:14px;font-weight:600;white-space:nowrap}
+.r2{display:grid;grid-template-columns:1fr auto;gap:2px 6px;font-size:clamp(12px,3.3vw,14px);font-weight:600;white-space:nowrap}
 .n{font-family:var(--font-display);font-size:42px;font-weight:700;line-height:.95;letter-spacing:-.04em}
 .info{display:grid;grid-template-columns:1fr auto;gap:10px 16px;background:var(--surface2);border-radius:var(--r);padding:16px} .info b{text-align:right}
 
@@ -218,7 +218,7 @@ button.srow{width:100%;text-align:left} .srow .btn{background:var(--bg)} .srow .
 <div id="sheetHost"></div>
 
 <script>
-const VERSION='v5 · 31.12.2026'; // her push'ta artır
+const VERSION='v6 · 31.12.2026'; // her push'ta artır
 // 2026 güz programı: sadece ayarsız eski kayıtları yeni yapıya taşırken kullanılır
 const LEGACY_ID='2026-guz';
 const LEGACY={id:LEGACY_ID,name:'2026 Güz',start:'2026-09-14',weeks:14,track:'2026-10-14',courses:[
@@ -426,7 +426,7 @@ function render(){
   // ders kutuları: rengi kalan hakka göre
   $('cardsLbl').hidden=!COURSES.length;
   $('cards').innerHTML=COURSES.map(({c,n,lim})=>{const left=lim-tot[c];
-    return `<button class="bx ${level(left,lim)}" data-act="info" data-v="${esc(c)}" type="button"><span class="q2"><b>${esc(n)}</b><span class="n">${left<0?'−'+-left:left}</span></span><span class="r2"><span>Girilen</span><span><span class="att">${att[c]}</span> / <span class="all">${all[c]}</span></span><span>Kaçan</span><span><span class="used">${tot[c]}</span> / <span class="lim">${lim}</span></span></span></button>`}).join('');
+    return `<button class="bx ${level(left,lim)}" data-act="info" data-v="${esc(c)}" type="button"><span class="q2"><b>${esc(n)}</b><span class="n">${left<0?'−'+-left:left}</span></span><span class="r2"><span>Girilen</span><span><span class="att">${att[c]}</span> / <span class="all">${all[c]}</span></span><span>Devamsızlık</span><span><span class="used">${tot[c]}</span> / <span class="lim">${lim}</span></span></span></button>`}).join('');
   // çetele: kırmızı çizgi = kaçırılan 1 saat, yeşil nokta = eksiksiz girilen hafta
   const mark=(v,s)=>v>5?`<b class="cr">${v}</b>`:v?'<em></em>'.repeat(v):s?'<i></i>':'';
   let tb=`<table style="min-width:${48+COURSES.length*50}px">`+'<thead><tr><th></th>'+COURSES.map(x=>`<th>${esc(x.n.replace(/(\d+)/,' $1'))}</th>`).join('')+'</tr></thead><tbody>';
