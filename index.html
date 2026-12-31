@@ -164,7 +164,7 @@ input,select,textarea{font-size:16px!important}
 .wkgrid{display:grid;grid-template-columns:40px repeat(var(--days,5),minmax(0,1fr));column-gap:3px}
 .wkd{grid-row:1;text-align:center;font-size:11px;font-weight:800;color:var(--muted);display:flex;flex-direction:column;line-height:1.1;justify-content:center;border-radius:8px;margin-bottom:3px}
 .wkd span{font-family:var(--font-num);font-size:13px;color:var(--fg)}
-.wkd.today{background:var(--accent);color:var(--accent-ink);padding:0;gap:0;border-radius:8px} .wkd.today span{color:var(--accent-ink)}
+button.wkd.today{background:var(--accent);color:var(--accent-ink);padding:0;gap:0;border-radius:8px} .wkd.today span{color:var(--accent-ink)}
 .wkt{grid-column:1;font-family:var(--font-num);font-size:10px;color:var(--muted);padding-top:2px}
 .blk{min-width:0;min-height:0;border:0;border-radius:9px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:2px;margin:0 0 3px;text-align:center;line-height:1.1;font-size:11px;overflow:hidden}
 .blk b{font-weight:800;font-size:11px;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
@@ -178,6 +178,8 @@ input,select,textarea{font-size:16px!important}
 .blk.pre{background:var(--surface2);color:var(--fg)}
 .blk:disabled{cursor:default}
 .lg.future{background:var(--line)}
+button.wkd{border:0;background:transparent;padding:0;font-family:inherit}
+button.weekpill{color:var(--fg)} .weekpill::after{content:" ▾"}
 .field{display:flex;flex-direction:column;gap:5px;font-size:12px;font-weight:700;color:var(--muted);min-width:0;flex:1}
 .field input,.field select{font:inherit;color:var(--fg);background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:9px 10px;width:100%;min-width:0;box-sizing:border-box;min-height:44px}
 .frow{display:flex;gap:8px;align-items:flex-end}
@@ -191,7 +193,7 @@ button.srow{width:100%;text-align:left}
 <div class="app" id="app">
   <div class="top">
     <div><div class="sub" id="todayLbl">Yükleniyor…</div><h1>Yoklama Defteri</h1></div>
-    <div class="weekpill" id="weekLbl">—</div>
+    <button class="weekpill" id="weekLbl" type="button" data-act="term" aria-label="Dönem">—</button>
   </div>
   <div id="notice" hidden class="notice"></div>
   <div id="todayBox"></div>
@@ -244,6 +246,8 @@ function schedOf(d){const L=[];for(const {c,h,t} of slotsOf(d)){const o=L.find(y
 // O günün dersleri: program + programdan çıkmış ama kaydı olanlar. Kayıt varsa kayıttaki saat geçerli
 function dayList(d,e){const it=(e&&e.items)||{};const L=schedOf(d).map(([c,h,t])=>[c,it[c]?(+it[c].sched||h):h,t]);
   for(const c in it)if(!L.some(x=>x[0]===c)&&COURSES.some(x=>x.c===c))L.push([c,+it[c].sched||0,'']);return L}
+// O gün programda olup henüz işaretlenmemiş ders var mı
+const unmarked=d=>{const it=(entries[keyOf(d)]||{}).items||{};return schedOf(d).some(([c])=>!it[c])};
 // Kaydın hesaba giren hali: s = sayılan ders saati, a = girilen saat
 const OFF={drop:'Saatten düş',present:'Geldi say',absent:'Devamsızlık say'};
 function calc(it){const s=+it.sched||0;if(it.status==='off')return it.off==='present'?{s,a:s}:it.off==='absent'?{s,a:0}:{s:0,a:0};return {s,a:Math.min(s,+it.attended||0)}}
@@ -355,8 +359,8 @@ function compute(){
   for(const k in entries){const d=fromKey(k);if(!inTerm(d)){out++;continue}
     const wk=weekOf(d),items=entries[k].items||{};for(const c in items){if(!abs[c])continue;const {s,a}=calc(items[c]);abs[c][wk]=(abs[c][wk]||0)+s-a}}
   // Programdaki saat: geçmiş günlerin hepsi, bugün ve sonrası sadece kaydı varsa
-  for(const d=new Date(TERM_START);inTerm(d);d.setDate(d.getDate()+1)){const k=keyOf(d),e=entries[k];if(k>=tk&&!e)continue;
-    for(const [c,h] of dayList(d,e)){const it=e&&e.items&&e.items[c];sch[c]+=it?calc(it).s:h}}
+  for(const d=new Date(TERM_START);inTerm(d);d.setDate(d.getDate()+1)){const k=keyOf(d),e=entries[k];
+    for(const [c,h] of dayList(d,e)){const it=e&&e.items&&e.items[c];if(it)sch[c]+=calc(it).s;else if(k<tk)sch[c]+=h}}
   COURSES.forEach(({c})=>{tot[c]=Object.values(abs[c]).reduce((x,y)=>x+y,0);att[c]=Math.max(0,sch[c]-tot[c])});
   return {abs,att,tot,sch,out};
 }
@@ -372,10 +376,10 @@ function render(){
   if(out)n.textContent=`${out} kayıt dönem haftalarının dışında kalıyor ve hesaba katılmıyor. Dönem daha uzunsa hafta sayısını "Dönem" ayarından artır.`;
   // bugün
   const tk=keyOf(t),todays=schedOf(t);
-  const pend=[];for(let d=fromKey(TRACK_FROM);d<t;d.setDate(d.getDate()+1)){const k=keyOf(d);if(schedOf(d).length&&!entries[k])pend.push(new Date(d))}
+  const pend=[];for(let d=fromKey(TRACK_FROM);d<t;d.setDate(d.getDate()+1)){if(unmarked(d))pend.push(new Date(d))}
   let h='';
   if(!COURSES.length){h=`<div class="today"><div class="row"><div><h2>Ders ekle</h2><p>Önce dönemi ayarla, sonra derslerini ekle. Yedeğin varsa "Bulut yedek" ile geri yükle.</p></div><button class="go" data-act="term" type="button">Başla</button></div>`}
-  else if(todays.length&&!entries[tk]&&tk>=TRACK_FROM){h=`<div class="today"><div class="row"><div><h2>Bugünün yoklaması</h2><p>${todays.map(x=>esc(nameOf(x[0]))+' · '+x[1]+' saat').join('  ·  ')}</p></div><button class="go" data-open="${tk}" type="button">İşaretle</button></div>`}
+  else if(unmarked(t)&&tk>=TRACK_FROM){h=`<div class="today"><div class="row"><div><h2>Bugünün yoklaması</h2><p>${todays.filter(x=>!((entries[tk]||{}).items||{})[x[0]]).map(x=>esc(nameOf(x[0]))+' · '+x[1]+' saat').join('  ·  ')}</p></div><button class="go" data-open="${tk}" type="button">İşaretle</button></div>`}
   else{const ok=live?tk:keyOf(wk<1?TERM_START:termEnd());
     h=`<div class="today done"><div class="row"><div><h2>${!live?(wk<1?'Dönem başlamadı':'Dönem bitti'):todays.length?(entries[tk]?'Bugün işaretlendi':'Bugün takip dışı'):'Bugün ders yok'}</h2><p>${entries[tk]&&live?'Değiştirmek için dokun.':'Başka bir günü işaretleyebilirsin.'}</p></div><button class="go" data-open="${ok}" type="button">${entries[tk]&&live?'Düzenle':'Gün seç'}</button></div>`}
   if(pend.length)h+=`<div><p style="margin:0 0 6px">İşaretlenmemiş günler</p><div class="pending">${pend.map(d=>`<button type="button" data-open="${keyOf(d)}">${d.getDate()} ${MONTHS[d.getMonth()]} ${DAYS[d.getDay()].slice(0,3)}</button>`).join('')}</div></div>`;
@@ -411,8 +415,9 @@ function render(){
 }
 
 // yoklama paneli
-let sheetKey=null,draft={},confirmDel=false;
-function openSheet(k){sheetKey=k;confirmDel=false;const d=fromKey(k),e=entries[k];draft={};for(const c in (e&&e.items)||{})draft[c]={...e.items[c]};
+let sheetKey=null,sheetOnly=null,draft={},confirmDel=false;
+// only verilirse sadece o ders açılır ve kaydedilir
+function openSheet(k,only){sheetKey=k;sheetOnly=only||null;confirmDel=false;const d=fromKey(k),e=entries[k];draft={};for(const c in (e&&e.items)||{})draft[c]={...e.items[c]};
   dayList(d,e).forEach(([c,h])=>{if(!draft[c])draft[c]={status:'on',sched:h,attended:h}});drawSheet()}
 const termEnd=()=>{const d=new Date(TERM_START);d.setDate(d.getDate()+WEEKS*7-1);return d};
 const calToday=()=>{const t=logicalToday(),z=termEnd();return t<TERM_START?new Date(TERM_START):t>z?z:t};
@@ -420,7 +425,7 @@ const calToday=()=>{const t=logicalToday(),z=termEnd();return t<TERM_START?new D
 const MONTHS_FULL=['Ocak','Şubat','Mart','Nisan','Mayıs','Haziran','Temmuz','Ağustos','Eylül','Ekim','Kasım','Aralık'];
 let calMonth=null;
 function dayStatus(k,d){const e=entries[k];if(!dayList(d,e).length)return '';
-  if(!e)return (k>=TRACK_FROM&&k<=keyOf(logicalToday()))?'todo':'';
+  if(!e||unmarked(d)&&k>=TRACK_FROM)return (k>=TRACK_FROM&&k<=keyOf(logicalToday()))?'todo':'';
   let s=0,a=0;for(const [c] of dayList(d,e)){const it=e.items&&e.items[c];if(it){const r=calc(it);s+=r.s;a+=r.a}}
   if(!s)return 'off';return a>=s?'full':a===0?'miss':'part'}
 let calMode=(()=>{try{return localStorage.getItem('yoklama_calmode')||'week'}catch(e){return 'week'}})();
@@ -441,12 +446,12 @@ function renderWeekCal(mode){const tk=keyOf(logicalToday());if(!calWeek)calWeek=
   const range=calWeek.getMonth()===last.getMonth()?`${calWeek.getDate()}–${last.getDate()} ${MONTHS[last.getMonth()]}`:`${calWeek.getDate()} ${MONTHS[calWeek.getMonth()]} – ${last.getDate()} ${MONTHS[last.getMonth()]}`;
   // 10 dakikalık satırlar; saat etiketleri en erken dersten başlar
   const m0=all.length?Math.min(...all.map(s=>toMin(s.start))):570,m1=all.length?Math.max(...all.map(s=>toMin(s.start)+s.h*60)):1050;
-  let g=`<div class="wkgrid" style="--days:${nd};grid-template-rows:37px repeat(${Math.ceil((m1-m0)/10)},8px)"><div style="grid-row:1;grid-column:1"></div>`+days.map((d,ci)=>`<div class="wkd${keyOf(d)===tk?' today':''}" style="grid-column:${ci+2}">${['Pzt','Sal','Çar','Per','Cum','Cmt','Paz'][ci]}<span>${d.getDate()}</span></div>`).join('');
+  let g=`<div class="wkgrid" style="--days:${nd};grid-template-rows:37px repeat(${Math.ceil((m1-m0)/10)},8px)"><div style="grid-row:1;grid-column:1"></div>`+days.map((d,ci)=>`<button type="button" class="wkd${keyOf(d)===tk?' today':''}" data-open="${keyOf(d)}"${keyOf(d)>tk||!dayList(d,entries[keyOf(d)]).length?' disabled':''} aria-label="${nice(d)}, günün bütün dersleri" style="grid-column:${ci+2}">${['Pzt','Sal','Çar','Per','Cum','Cmt','Paz'][ci]}<span>${d.getDate()}</span></button>`).join('');
   for(let m=m0;m<m1;m+=60)g+=`<div class="wkt" style="grid-row:${(m-m0)/10+2}/span 3">${fromMin(m)}</div>`;
   days.forEach((d,ci)=>{const k=keyOf(d),L=slotsOf(d);L.forEach((s,i)=>{const {c,h,m}=s,st=courseStatus(k,c,h);
     const clash=L.filter(o=>o!==s&&o.m<m+h*60&&m<o.m+o.h*60),side=clash.length?(clash.some(o=>L.indexOf(o)<i)?'margin-left:50%;':'margin-right:50%;'):'';
     const it=entries[k]&&entries[k].items&&entries[k].items[c];const sub=it?(it.status==='off'?'Ders yok':`${+it.attended||0}/${+it.sched||h}`):ST_TXT[st];
-    g+=`<button type="button" class="blk ${st}" style="${side}grid-column:${ci+2};grid-row:${Math.round((m-m0)/10)+2}/span ${h*6}" data-open="${k}"${st==='future'?' disabled':''} aria-label="${esc(nameOf(c))} ${nice(d)} ${sub||'henüz gelmedi'}"><b>${esc(nameOf(c).replace(/(\d+)/,' $1'))}</b>${sub?`<small>${sub}</small>`:''}</button>`})});
+    g+=`<button type="button" class="blk ${st}" style="${side}grid-column:${ci+2};grid-row:${Math.round((m-m0)/10)+2}/span ${h*6}" data-open="${k}" data-only="${esc(c)}"${st==='future'?' disabled':''} aria-label="${esc(nameOf(c))} ${nice(d)} ${sub||'henüz gelmedi'}"><b>${esc(nameOf(c).replace(/(\d+)/,' $1'))}</b>${sub?`<small>${sub}</small>`:''}</button>`})});
   g+='</div>';
   $('cal').innerHTML=mode+`<div class="calnav"><button type="button" data-calw="-1" aria-label="Önceki hafta">‹</button><b>${wk>=1&&wk<=WEEKS?wk+'. hafta · ':''}${range}</b><button type="button" data-calw="1" aria-label="Sonraki hafta">›</button></div>`+g+
    '<div class="legend"><span><i class="lg full"></i>Girdim</span><span><i class="lg part"></i>Kısmen</span><span><i class="lg miss"></i>Girmedim</span><span><i class="lg todo"></i>İşaretlenmedi</span><span><i class="lg future"></i>Henüz gelmedi</span></div>'}
@@ -478,28 +483,29 @@ async function saveWeek(){const {c,w,daily,val}=wEdit;const h=history[c]||{cours
   toast('Kaydedildi');closeSheet()}
 function closeSheet(){sheetKey=null;$('sheetHost').innerHTML=''}
 function drawSheet(){
-  const d=fromKey(sheetKey),e=entries[sheetKey],list=dayList(d,e);
+  const d=fromKey(sheetKey),e=entries[sheetKey],list=dayList(d,e).filter(x=>!sheetOnly||x[0]===sheetOnly),saved=e&&(!sheetOnly||(e.items||{})[sheetOnly]),nav=sheetOnly?' style="visibility:hidden"':'';
   let rows=list.length?list.map(([c,h,tm])=>{const it=draft[c],off=it.status==='off',id=esc(c);let b='';for(let a=0;a<=h;a++){const on=!off&&+it.attended===a;b+=`<button type="button" class="${on?'on':''}${on&&a===0?' miss':''}" data-set="${id}" data-a="${a}">${a===0?'Girmedim':a===h?a+' (tam)':a}</button>`}
     b+=`<button type="button" class="${off?'on off':''}" data-set="${id}" data-a="off">Ders yok</button>`;
     const o=it.off||'drop',ob=off?`<div class="offbox"><div class="q">Bu derste nasıl yazılıyor?</div><div class="seg">${Object.keys(OFF).map(k=>`<button type="button" class="${o===k?'on':''}${o===k&&k==='absent'?' miss':''}" data-act="off" data-v="${k}|${id}">${OFF[k]}</button>`).join('')}</div></div>`:'';
     return `<div class="crow"><div class="h"><b>${esc(nameOf(c))}</b><span>${tm?tm+' · ':''}${h} saat</span></div><div class="q">Kaç saat girdin?</div><div class="seg">${b}</div>${ob}</div>`}).join('')
     :`<div class="crow"><div class="q">${inTerm(d)?'Bu gün programda ders yok.':'Bu gün dönemin dışında.'}</div></div>`;
   $('sheetHost').innerHTML=`<div class="sheet-bg" data-close="1"><div class="sheet" role="dialog" aria-label="Yoklama">
-    <div class="dnav"><button type="button" data-nav="-1" aria-label="Önceki gün">‹</button><div class="dt"><b>${nice(d)}</b><span>${inTerm(d)?weekOf(d)+'. hafta':'dönem dışı'}${e?' · kayıtlı':''}</span></div><button type="button" data-nav="1" aria-label="Sonraki gün">›</button></div>
+    <div class="dnav"><button type="button"${nav} data-nav="-1" aria-label="Önceki gün">‹</button><div class="dt"><b>${nice(d)}</b><span>${inTerm(d)?weekOf(d)+'. hafta':'dönem dışı'}${saved?' · kayıtlı':''}</span></div><button type="button"${nav} data-nav="1" aria-label="Sonraki gün">›</button></div>
     ${sheetKey<TRACK_FROM?'<div class="q">Bu tarihin haftası toplam olarak girildi. Buradan kaydedersen o haftanın sayısına eklenir. Sadece haftalık sayıyı düzeltmek için tablodaki hücreye dokun.</div>':''}
     ${rows}
-    <div class="btns">${e?`<button class="btn danger" type="button" data-del="1">${confirmDel?'Silmeyi onayla':'Kaydı sil'}</button>`:''}<button class="btn" type="button" data-close="1">Vazgeç</button>${list.length?'<button class="btn primary" type="button" data-save="1">Kaydet</button>':''}</div>
+    <div class="btns">${saved?`<button class="btn danger" type="button" data-del="1">${confirmDel?'Silmeyi onayla':'Kaydı sil'}</button>`:''}<button class="btn" type="button" data-close="1">Vazgeç</button>${list.length?'<button class="btn primary" type="button" data-save="1">Kaydet</button>':''}</div>
   </div></div>`;
 }
 async function save(){
   if(!db){toast('Kayıt bağlantısı yok');return}
-  const d=fromKey(sheetKey);
-  try{await db.collection('entries').doc(sheetKey).set({date:sheetKey,week:weekOf(d),items:draft,savedAt:new Date().toISOString()});toast('Kaydedildi');closeSheet()}
+  const d=fromKey(sheetKey),items=sheetOnly?{...(entries[sheetKey]||{}).items,[sheetOnly]:draft[sheetOnly]}:draft;
+  try{await db.collection('entries').doc(sheetKey).set({date:sheetKey,week:weekOf(d),items,savedAt:new Date().toISOString()});toast('Kaydedildi');closeSheet()}
   catch(err){toast('Kaydedilemedi: '+(err&&err.message||'hata'))}
 }
 async function del(){
   if(!confirmDel){confirmDel=true;drawSheet();return}
-  try{await db.collection('entries').doc(sheetKey).delete();toast('Silindi');closeSheet()}catch(err){toast('Silinemedi')}
+  const ref=db.collection('entries').doc(sheetKey),items={...entries[sheetKey].items};if(sheetOnly)delete items[sheetOnly];
+  try{if(sheetOnly&&Object.keys(items).length)await ref.update({items});else await ref.delete();toast('Silindi');closeSheet()}catch(err){toast('Silinemedi')}
 }
 function toast(m){const t=document.createElement('div');t.className='toast';t.textContent=m;document.body.appendChild(t);setTimeout(()=>t.remove(),2200)}
 
@@ -554,7 +560,7 @@ function setDeleted(id,v){settings.courses.find(y=>y.id===id).deleted=v;persist(
 
 // dönemler
 let td=null;
-function openTerms(){td={name:settings.name,start:settings.start,weeks:settings.weeks,track:TRACK_FROM,isNew:false};drawTerm()}
+function openTerms(){td={name:settings.name,start:settings.start,weeks:settings.weeks,isNew:false};drawTerm()}
 function endText(){if(!isDay(td.start)||!okNum(td.weeks,1,30))return '';const d=mondayOf(fromKey(td.start));const a=nice(d);d.setDate(d.getDate()+td.weeks*7-1);return `${a} – ${nice(d)} ${d.getFullYear()} (bitiş otomatik)`}
 function drawTerm(){
   sheet('Dönem',`<h3>${td.isNew?'Yeni dönem':'Dönem'}</h3>
@@ -562,16 +568,15 @@ function drawTerm(){
    ${field('Dönem adı','data-t="name" type="text" maxlength="30" placeholder="örn. 2027 Bahar"',td.name)}
    <div class="frow">${field('İlk hafta başlangıcı','data-t="start" type="date"',td.start)}<div style="flex:0 0 96px;display:flex">${field('Hafta sayısı','data-t="weeks" type="number" min="1" max="30" inputmode="numeric"',td.weeks)}</div></div>
    <div class="q" id="endTxt">${endText()}</div>
-   ${td.isNew?'':field('Günlük takip başlangıcı','data-t="track" type="date"',td.track)+'<div class="q">Bu tarihten önceki günler "işaretlenmemiş" olarak listelenmez.</div>'}
    <div class="btns"><button class="btn" type="button" data-close="1">Vazgeç</button><button class="btn primary" type="button" data-act="saveterm">${td.isNew?'Dönemi aç':'Kaydet'}</button></div>
    ${td.isNew?'':`${terms.length?`<div class="label">Diğer dönemler</div><div class="settings">${terms.map(t=>`<div class="srow"><span><b>${esc(t.settings.name)}</b><span class="q">${t.settings.courses.filter(x=>!x.deleted).length} ders · ${Object.keys(t.entries).length} günlük kayıt</span></span><button class="btn" type="button" data-act="switch" data-v="${esc(t.settings.id)}">Geç</button></div>`).join('')}</div>`:''}
    <button class="btn" type="button" data-act="newterm">+ Yeni dönem</button>`}`)}
-function saveTerm(){const name=td.name.trim(),day=/^\d{4}-\d\d-\d\d$/;
+function saveTerm(){const name=td.name.trim();
   if(!name){toast('Dönem adını yaz');return}
-  if(!day.test(td.start)||!okNum(td.weeks,1,30)){toast('Tarih ve hafta sayısını kontrol et');return}
+  if(!isDay(td.start)||!okNum(td.weeks,1,30)){toast('Tarih ve hafta sayısını kontrol et');return}
   const start=mondayKey(fromKey(td.start));
   if(td.isNew){if(hasData())terms.push({history,entries,settings});history={};entries={};settings={...emptyTerm(),name,start,track:start,weeks:+td.weeks}}
-  else{const moved=td.track===settings.start;settings={...settings,name,start,weeks:+td.weeks,track:moved||!day.test(td.track)||td.track<start?start:td.track}}
+  else settings={...settings,name,start,weeks:+td.weeks,track:start===settings.start?settings.track:start}
   resetView();persist();render();toast('Kaydedildi');if(settings.courses.length)closeSheet();else openSettings()}
 function switchTerm(id){const i=terms.findIndex(t=>t.settings.id===id);if(i<0)return;const [t]=terms.splice(i,1);
   if(hasData())terms.push({history,entries,settings});({history,entries,settings}=t);resetView();persist();render();closeSheet();toast(settings.name+' açıldı')}
@@ -616,7 +621,7 @@ document.addEventListener('click',e=>{
   if(el.dataset.calmode){calMode=el.dataset.calmode;try{localStorage.setItem('yoklama_calmode',calMode)}catch(_){}renderCal();return}
   if(el.dataset.calw){calWeek=new Date(calWeek);calWeek.setDate(calWeek.getDate()+7*Number(el.dataset.calw));renderCal();return}
   if(el.dataset.cal){calMonth=new Date(calMonth.getFullYear(),calMonth.getMonth()+Number(el.dataset.cal),1);renderCal();return}
-  if(el.dataset.open){openSheet(el.dataset.open);return}
+  if(el.dataset.open){openSheet(el.dataset.open,el.dataset.only);return}
   if(el.dataset.card){openCard=openCard===el.dataset.card?null:el.dataset.card;render();return}
   if(el.dataset.set){const c=el.dataset.set,a=el.dataset.a;const it={...draft[c]};if(a==='off'){if(it.status!=='off')it.off=COURSES.find(x=>x.c===c).off;it.status='off';it.attended=0}else{it.status='on';it.attended=+a;delete it.off}draft[c]=it;drawSheet();return}
   if(el.dataset.nav){const d=fromKey(sheetKey);d.setDate(d.getDate()+Number(el.dataset.nav));openSheet(keyOf(d));return}

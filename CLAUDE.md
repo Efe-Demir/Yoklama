@@ -35,7 +35,7 @@ iPhone'da ana ekrana ekli olarak kullanılıyor. `main`'e push etmek canlıya al
 - `history.weeks`: haftalık tablodan elle girilen devamsızlık saatleri.
 - `history.attendedBase` ve `history.limit`: **eski alanlar, hesapta kullanılmaz.** Silme. `limit` taşınırken ders ayarına kopyalanır.
 - `items.status`: `on` (ders yapıldı) veya `off` (ders yok). `items.off`: `drop`, `present` veya `absent`. Yoksa `drop` sayılır.
-- `settings.start`: 1. haftanın pazartesisi. `settings.track`: günlük takibin başladığı gün.
+- `settings.start`: 1. haftanın pazartesisi. `settings.track`: günlük takibin başladığı gün. Ekranda sorulmaz, başlangıç tarihi değişince onunla aynı olur (2026 Güz hariç, orada takip dönem ortasında başladı).
 - `courses.id` hiç değişmez, kayıtlar buna bağlıdır. Ad değişince sadece `name` değişir.
 - `courses.deleted`: silinen ders. Kayıtları durur, geri alınabilir.
 - `courses.old`: `[{ until, slots }]`, `until` gününden önce geçerli olan eski program. Program dönem ortasında değişmediyse yoktur.
@@ -72,7 +72,8 @@ Haftalık tabloda bir hücre değişince, o haftanın günlük kayıtlarından g
 İlk haftadan bugüne kadar ders programı gün gün toplanır. İlk hafta da dahildir.
 
 - Dönemin son haftasından sonrası sayılmaz. Dönem dışında kalan kayıtlar da hesaba katılmaz, uygulama bunu üstte uyarı olarak gösterir.
-- Bugün ve sonrası, sadece kaydı girilmişse sayılır.
+- Bugün ve sonrası, ders ders bakılır: sadece kaydı girilmiş ders sayılır.
+- Haftalık takvimde gün başlığı o günün bütün derslerini, ders kutusu sadece o dersi açar. Tek ders kaydedilince günün diğer dersleri işaretlenmemiş kalır, gün "İşaretlenmemiş günler"de durur.
 - Geçmişte işaretlenmemiş günler sayılır, yani o derslere girilmiş kabul edilir.
 - Program dönem ortasında değiştiyse her gün, o tarihte geçerli olan programa göre sayılır. "Tüm dönem" seçilirse geçmişteki işaretlenmemiş günler de yeni programa göre sayılır.
 - Kaydı olan günde programdaki değil kayıttaki ders saati geçerlidir.
