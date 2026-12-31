@@ -178,6 +178,8 @@ button.wkd.today{background:var(--accent);color:var(--accent-ink);padding:0;gap:
 .blk.pre{background:var(--surface2);color:var(--fg)}
 .blk:disabled{cursor:default}
 .lg.future{background:var(--line)}
+.corner{display:flex;flex-direction:column;align-items:flex-end;gap:4px}
+.ver{font-family:var(--font-num);font-size:11px;color:var(--muted)}
 button.wkd{border:0;background:transparent;padding:0;font-family:inherit}
 button.weekpill{color:var(--fg)} .weekpill::after{content:" ▾"}
 .field{display:flex;flex-direction:column;gap:5px;font-size:12px;font-weight:700;color:var(--muted);min-width:0;flex:1}
@@ -193,7 +195,7 @@ button.srow{width:100%;text-align:left}
 <div class="app" id="app">
   <div class="top">
     <div><div class="sub" id="todayLbl">Yükleniyor…</div><h1>Yoklama Defteri</h1></div>
-    <button class="weekpill" id="weekLbl" type="button" data-act="term" aria-label="Dönem">—</button>
+    <div class="corner"><span class="ver" id="ver"></span><button class="weekpill" id="weekLbl" type="button" data-act="term" aria-label="Dönem">—</button></div>
   </div>
   <div id="notice" hidden class="notice"></div>
   <div id="todayBox"></div>
@@ -218,6 +220,7 @@ button.srow{width:100%;text-align:left}
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js" integrity="sha512-r22gChDnGvBylk90+2e/ycr3RVrDi8DIOkIGNhJlKfuyQM4tIRAI062MaV8sfjQKYVGjOBaZBOA87z+IhZE9DA==" crossorigin="anonymous"></script>
 <script>
+const VERSION='v3 · 31.12.2026'; // her push'ta artır
 // 2026 güz programı: sadece ayarsız eski kayıtları yeni yapıya taşırken kullanılır
 const LEGACY_ID='2026-guz';
 const LEGACY={id:LEGACY_ID,name:'2026 Güz',start:'2026-09-14',weeks:14,track:'2026-10-14',courses:[
@@ -635,6 +638,7 @@ $('termBtn').addEventListener('click',openTerms);
 ['gesturestart','gesturechange'].forEach(t=>document.addEventListener(t,e=>e.preventDefault(),{passive:false}));
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeSheet()});
 
+$('ver').textContent=VERSION;
 loadStore();render();renderCloud();
 $('cloudBtn').addEventListener('click',openCloud);
 {const c=cloudCfg();if(c&&c.token&&c.lastDay!==keyOf(new Date()))cloudBackup(false)}

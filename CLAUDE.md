@@ -13,6 +13,7 @@ iPhone'da ana ekrana ekli olarak kullanılıyor. `main`'e push etmek canlıya al
 - **Kodu basit tut.** İşi gören en kısa ve okunur çözümü yaz, hazır tarayıcı fonksiyonu varsa onu kullan. Basit iş için fazladan katman veya yüz satırlık kod ekleme.
 - **Güvenlik açığı bırakma.** Kullanıcıdan veya yedekten gelen metni ekrana `esc()` ile bas. Yeni ayar alanını `okData()` kontrolüne ekle. Token ekrana, yedeğe veya konsola yazılmaz.
 - Onay almadan istenenin dışında bir şey değiştirme.
+- Her push'ta `index.html` içindeki `VERSION` sayısını ve tarihini artır. Sağ üst köşede görünür, telefona güncelleme geldi mi oradan anlaşılır.
 - Push etmeden önce:
   1. Sayfayı tarayıcıda aç, konsol hatası olmadığını ve eski kayıtların doğru yüklendiğini kontrol et.
   2. Şunları da dene: eski biçim kayıt, boş uygulama, bozuk ve zararlı yedek dosyası, geçersiz girişler, sayfayı yenileme, telefon genişliği, iki tema.
