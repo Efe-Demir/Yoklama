@@ -28,7 +28,7 @@ iPhone'da ana ekrana ekli olarak kullanılıyor. `main`'e push etmek canlıya al
 {
   history:  { "<ders id>": { course, weeks: { "<hafta no>": saat }, attendedBase, limit } },
   entries:  { "YYYY-MM-DD": { date, week, savedAt, items: { "<ders id>": { sched, attended, status, off } } } },
-  settings: { id, name, start, weeks, track, holidays: [{ start, end, name, from }], courses: [ { id, name, slots: [{ day, start, h }], mode, pct, pctWeeks, limit, off, deleted, old }  ] },
+  settings: { id, name, start, weeks, track, holidays: [{ start, end, name, from }], courses: [ { id, name, slots: [{ day, start, h, lab }], mode, pct, pctWeeks, limit, off, deleted, old }  ] },
   terms:    [ { history, entries, settings } ]
 }
 ```
@@ -39,6 +39,7 @@ iPhone'da ana ekrana ekli olarak kullanılıyor. `main`'e push etmek canlıya al
 - `items.status`: `on` (ders yapıldı) veya `off` (ders yok). `items.off`: `drop`, `present` veya `absent`. Yoksa `drop` sayılır.
 - `settings.start`: 1. haftanın pazartesisi. `settings.track`: günlük takibin başladığı gün. Ekranda sorulmaz, başlangıç tarihi değişince onunla aynı olur (2026 Güz hariç, orada takip dönem ortasında başladı).
 - `courses.id` hiç değişmez, kayıtlar buna bağlıdır. Ad değişince sadece `name` değişir.
+- `slots.lab`: `true` ise o saat lab'dır, yoksa derstir. Lab kayıtları `entries.items` içinde `"<ders id>~lab"` anahtarıyla durur.
 - `courses.deleted`: silinen ders. Kayıtları durur, geri alınabilir.
 - `courses.old`: `[{ until, slots }]`, `until` gününden önce geçerli olan eski program. Program dönem ortasında değişmediyse yoktur.
 - `courses.mode`: `pct` (yüzde) veya `hours` (elle saat). `courses.off`: "Ders yok" için hazır gelen şık.
@@ -133,7 +134,13 @@ Derse dokununca çıkan "N kez daha gelmeyebilirsin" yazısı: bugünden sonraki
 
 Takvimde gelecek derse dokunmak "gelmezsem ne olur" hesabıdır, kendisi hiçbir şey kaydetmez. Altında çıkan "Gelmeyeceğim" (0 saat girildi) ve "Ders iptal" ("Ders yok", ders ayarındaki şıkla) düğmeleri seçili dersleri kaydeder.
 
-### 5. "Ders yok" şıkları
+### 5. Lab
+
+Lab zorunludur, devamsızlık hakkı yoktur. Dersten ayrı sayılır: dersin haftalık saatine, hakkına, devamsızlığına, çeteleye ve ana sayfadaki kutuya katılmaz. Sadece derse dokununca açılan panelde görünür. İşaretleme, takvim ve Google'da "MECE303 Lab" diye ayrı çıkar.
+
+Bir saatin türü değişince `saveCourse()` o güne girilmiş kaydı yeni türüne taşır. Aynı gün hem ders hem lab varsa eski kayıt olduğu gibi kalır.
+
+### 6. "Ders yok" şıkları
 
 Dersten derse değiştiği için "Ders yok" seçilince üç şık çıkar. Hazır gelen şık ders ayarından belirlenir. Örnek: programda 52 saat, devamsızlık 26, girilen 26 iken işaretlenmemiş 3 saatlik bir gün "Ders yok" yapılıyor:
 

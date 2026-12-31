@@ -224,7 +224,7 @@ button.srow{width:100%;text-align:left} .srow .btn{background:var(--bg)} .srow .
 <div id="sheetHost"></div>
 
 <script>
-const VERSION='v9 · 31.12.2026'; // her push'ta artır
+const VERSION='v10 · 31.12.2026'; // her push'ta artır
 // 2026 güz programı: sadece ayarsız eski kayıtları yeni yapıya taşırken kullanılır
 const LEGACY_ID='2026-guz';
 const LEGACY={id:LEGACY_ID,name:'2026 Güz',start:'2026-09-14',weeks:14,track:'2026-10-14',courses:[
@@ -233,6 +233,8 @@ const LEGACY={id:LEGACY_ID,name:'2026 Güz',start:'2026-09-14',weeks:14,track:'2
 function legacySettings(hist){return {...LEGACY,courses:LEGACY.courses.map(([id,sl])=>{const v=((hist||{})[id]||{}).limit,own=typeof v==='number'&&v>=0;
   return {id,name:id,slots:sl.map(([day,start,h])=>({day,start,h})),mode:own?'hours':'pct',pct:30,pctWeeks:12,limit:own?v:null,off:'drop'}})}}
 // Aşağıdakiler aktif dönemin ayarlarından applySettings() ile kurulur
+// Lab saatleri ayrı sayılır: kayıtları "<ders id>~lab" altında durur, hakka ve dersin devamsızlığına karışmaz
+const LAB='~lab',courseOf=c=>COURSES.find(x=>x.c===c.replace(LAB,''));
 let COURSES=[],TERM_START=null,TRACK_FROM='',WEEKS=14;
 const pctLimit=(w,weeks,pct)=>Math.floor(w*weeks*pct/100+1e-9);
 const toMin=s=>{const [h,m]=s.split(':').map(Number);return h*60+m};
@@ -240,10 +242,10 @@ const fromMin=m=>pad(Math.floor(m/60)%24)+':'+pad(m%60);
 const slotLbl=s=>s.start+'–'+fromMin(toMin(s.start)+s.h*60-10);
 function applySettings(){
   TERM_START=fromKey(settings.start);WEEKS=settings.weeks;TRACK_FROM=settings.track||settings.start;
-  COURSES=settings.courses.filter(x=>!x.deleted).map(x=>{const w=x.slots.reduce((a,s)=>a+s.h,0);
+  COURSES=settings.courses.filter(x=>!x.deleted).map(x=>{const w=x.slots.reduce((a,s)=>a+(s.lab?0:s.h),0);
     return {c:x.id,n:x.name,w,off:x.off||'drop',lim:x.mode==='hours'?x.limit:pctLimit(w,x.pctWeeks,x.pct)}})}
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,m=>'&#'+m.charCodeAt(0)+';');
-const nameOf=id=>{const x=settings.courses.find(y=>y.id===id);return x?x.name:id};
+const nameOf=c=>{const id=c.replace(LAB,''),x=settings.courses.find(y=>y.id===id);return (x?x.name:id)+(c===id?'':' Lab')};
 const inTerm=d=>d>=TERM_START&&weekOf(d)<=WEEKS;
 // Program dönem içinde değiştiyse old: [{until, slots}] içinde, until gününden önce geçerli olan saatler durur
 const slotsOn=(x,k)=>((x.old||[]).find(o=>k<o.until)||x).slots;
@@ -253,11 +255,11 @@ const holidayOf=d=>{const k=keyOf(d);return (settings.holidays||[]).filter(h=>k>
 const cutHours=(s,hol)=>hol?Math.max(0,Math.min(s.h,Math.ceil((offMin(hol)-toMin(s.start))/60))):s.h;
 function slotsOf(d,hol=holidayOf(d)){if(!inTerm(d))return [];
   return settings.courses.filter(x=>!x.deleted).flatMap(x=>slotsOn(x,keyOf(d)).filter(s=>s.day===d.getDay()).map(s=>({...s,h:cutHours(s,hol)})).filter(s=>s.h)
-    .map(s=>({c:x.id,h:s.h,m:toMin(s.start),t:slotLbl(s)}))).sort((a,b)=>a.m-b.m)}
+    .map(s=>({c:x.id+(s.lab?LAB:''),h:s.h,m:toMin(s.start),t:slotLbl(s)}))).sort((a,b)=>a.m-b.m)}
 function schedOf(d){const L=[];for(const {c,h,t} of slotsOf(d)){const o=L.find(y=>y[0]===c);if(o){o[1]+=h;o[2]+=', '+t}else L.push([c,h,t])}return L}
 // O günün dersleri: program + programdan çıkmış ama kaydı olanlar. Kayıt varsa kayıttaki saat geçerli
 function dayList(d,e){const it=(e&&e.items)||{};const L=schedOf(d).map(([c,h,t])=>[c,it[c]?(+it[c].sched||h):h,t]);
-  for(const c in it)if(!L.some(x=>x[0]===c)&&COURSES.some(x=>x.c===c))L.push([c,+it[c].sched||0,'']);return L}
+  for(const c in it)if(!L.some(x=>x[0]===c)&&courseOf(c))L.push([c,+it[c].sched||0,'']);return L}
 // O gün programda olup henüz işaretlenmemiş ders var mı
 const unmarked=d=>{const it=(entries[keyOf(d)]||{}).items||{};return schedOf(d).some(([c])=>!it[c])};
 // Kaydın hesaba giren hali: s = sayılan ders saati, a = girilen saat
@@ -284,7 +286,7 @@ const isDay=v=>typeof v==='string'&&/^\d{4}-\d\d-\d\d$/.test(v);
 const isObj=v=>!!v&&typeof v==='object'&&!Array.isArray(v);
 const isNum=(v,a,b,int)=>typeof v==='number'&&okNum(v,a,b,int);
 const isTime=v=>typeof v==='string'&&/^([01]\d|2[0-3]):[0-5]\d$/.test(v);
-const okSlot=s=>isNum(s.day,0,6)&&isNum(s.h,1,12)&&isTime(s.start);
+const okSlot=s=>isNum(s.day,0,6)&&isNum(s.h,1,12)&&isTime(s.start)&&(s.lab==null||typeof s.lab==='boolean');
 const okCourse=x=>typeof x.id==='string'&&typeof x.name==='string'&&Array.isArray(x.slots)&&x.slots.every(okSlot)&&isNum(x.pct,0,100,false)&&isNum(x.pctWeeks,1,30)&&(x.mode!=='hours'||isNum(x.limit,0,999))&&(!x.old||Array.isArray(x.old)&&x.old.every(o=>isDay(o.until)&&Array.isArray(o.slots)&&o.slots.every(okSlot)));
 const okSettings=s=>isObj(s)&&typeof s.id==='string'&&typeof s.name==='string'&&isDay(s.start)&&isDay(s.track)&&isNum(s.weeks,1,30)&&Array.isArray(s.courses)&&s.courses.every(okCourse)&&(!s.holidays||Array.isArray(s.holidays)&&s.holidays.every(h=>isObj(h)&&isDay(h.start)&&isDay(h.end)&&typeof h.name==='string'&&(!h.from||isTime(h.from))));
 const okHours=v=>v==null||isFinite(v)&&+v>=0&&+v<=999;
@@ -388,13 +390,14 @@ function logicalToday(){const n=new Date();if(n.getHours()<5)n.setDate(n.getDate
 
 function compute(){
   const abs={},att={},tot={},sch={},wsch={},all={};let out=0;const tk=keyOf(logicalToday());
-  COURSES.forEach(({c})=>{abs[c]={};wsch[c]={};sch[c]=all[c]=0;const w=(history[c]||{}).weeks||{};for(const k in w){if(+k>=1&&+k<=WEEKS)abs[c][k]=Number(w[k]||0);else if(+w[k])out++}});
+  const ids=COURSES.flatMap(x=>[x.c,x.c+LAB]);
+  ids.forEach(c=>{abs[c]={};wsch[c]={};sch[c]=all[c]=0;const w=(history[c]||{}).weeks||{};for(const k in w){if(+k>=1&&+k<=WEEKS)abs[c][k]=Number(w[k]||0);else if(+w[k])out++}});
   for(const k in entries){const d=fromKey(k);if(!inTerm(d)){out++;continue}
     const wk=weekOf(d),items=entries[k].items||{};for(const c in items){if(!abs[c])continue;const {s,a}=calc(items[c]);abs[c][wk]=(abs[c][wk]||0)+s-a}}
   // Programdaki saat: geçmiş günlerin hepsi, bugün ve sonrası sadece kaydı varsa
   for(const d=new Date(TERM_START);inTerm(d);d.setDate(d.getDate()+1)){const k=keyOf(d),e=entries[k];
     for(const [c,h] of dayList(d,e)){const it=e&&e.items&&e.items[c];const s=it?calc(it).s:k<tk?h:0,w=weekOf(d);sch[c]+=s;all[c]+=it?s:h;wsch[c][w]=(wsch[c][w]||0)+s}}
-  COURSES.forEach(({c})=>{tot[c]=Object.values(abs[c]).reduce((x,y)=>x+y,0);att[c]=Math.max(0,sch[c]-tot[c])});
+  ids.forEach(c=>{tot[c]=Object.values(abs[c]).reduce((x,y)=>x+y,0);att[c]=Math.max(0,sch[c]-tot[c])});
   return {abs,att,tot,sch,wsch,all,out};
 }
 // Bugünden dönem sonuna kadar, henüz işaretlenmemiş dersler: [gün, ders, saat etiketi, saat]
@@ -549,7 +552,7 @@ function saveDay(k,items){const moved=putDay(k,items);persist();render();saved(m
 function save(){const items=sheetOnly?{...(entries[sheetKey]||{}).items,[sheetOnly]:draft[sheetOnly]}:draft,k=sheetKey;closeSheet();saveDay(k,items)}
 async function del(){
   if(!confirmDel){confirmDel=true;drawSheet();return}
-  const ref=db.collection('entries').doc(sheetKey),items={...entries[sheetKey].items};for(const c in items)if(sheetOnly?c===sheetOnly:COURSES.some(x=>x.c===c))delete items[c];
+  const ref=db.collection('entries').doc(sheetKey),items={...entries[sheetKey].items};for(const c in items)if(sheetOnly?c===sheetOnly:courseOf(c))delete items[c];
   try{if(Object.keys(items).length)await ref.update({items});else await ref.delete();saved('Silindi');closeSheet()}catch(err){toast('Silinemedi')}
 }
 function shiftCal(n){if(calMode==='week'){calWeek=new Date(calWeek);calWeek.setDate(calWeek.getDate()+7*n)}else calMonth=new Date(calMonth.getFullYear(),calMonth.getMonth()+n,1);renderCal()}
@@ -576,13 +579,13 @@ function openSettings(){applySettings();
    <div class="btns"><button class="btn primary" type="button" data-close="1">Kapat</button></div>`)}
 function openCourse(id){const x=settings.courses.find(y=>y.id===id);confirmCourse=false;
   cd=x?JSON.parse(JSON.stringify(x)):{id:null,name:'',slots:[{day:1,start:'09:30',h:3}],mode:'pct',pct:30,pctWeeks:12,limit:null,off:'drop'};cd.from=keyOf(logicalToday());cd.apply=x&&cd.from>settings.start?'from':'all';drawCourse()}
-const slotsText=L=>L.map(s=>`${DAYS[s.day]} ${s.start} (${s.h} saat)`).join(', ');
-function limText(){const w=cd.slots.reduce((a,s)=>a+(+s.h||0),0);return cd.mode==='pct'?`Haftada ${w} saat × ${+cd.pctWeeks||0} hafta × %${+cd.pct||0} = ${pctLimit(w,+cd.pctWeeks||0,+cd.pct||0)} saat hak (aşağı yuvarlanır)`:`Haftada ${w} saat ders. Hakkı saat olarak sen yazıyorsun.`}
+const slotsText=L=>L.map(s=>`${DAYS[s.day]} ${s.start} (${s.h} saat${s.lab?', lab':''})`).join(', ');
+function limText(){const w=cd.slots.reduce((a,s)=>a+(s.lab?0:+s.h||0),0);return (cd.slots.some(s=>s.lab)?'Lab ayrı sayılır, hakka katılmaz. ':'')+( cd.mode==='pct'?`Haftada ${w} saat × ${+cd.pctWeeks||0} hafta × %${+cd.pct||0} = ${pctLimit(w,+cd.pctWeeks||0,+cd.pct||0)} saat hak (aşağı yuvarlanır)`:`Haftada ${w} saat ders. Hakkı saat olarak sen yazıyorsun.`)}
 function drawCourse(){const seg=(f,o)=>`<div class="seg">${Object.keys(o).map(k=>`<button type="button" class="${cd[f]===k?'on':''}" data-act="cset" data-v="${f}|${k}">${o[k]}</button>`).join('')}</div>`;
   sheet('Ders',`<h3>${cd.id?'Dersi düzenle':'Ders ekle'}</h3>
    ${field('Ders adı','data-f="name" type="text" maxlength="30" autocapitalize="characters" autocorrect="off"',cd.name)}
    <div class="label">Ders saatleri</div>
-   ${cd.slots.map((s,i)=>`<div class="frow"><label class="field">Gün<select data-f="slots.${i}.day">${[1,2,3,4,5,6,0].map(d=>`<option value="${d}"${+s.day===d?' selected':''}>${DAYS[d]}</option>`).join('')}</select></label>${field('Başlangıç',`data-f="slots.${i}.start" type="time"`,s.start)}<div style="flex:0 0 58px;display:flex">${field('Saat',`data-f="slots.${i}.h" type="number" min="1" max="12" inputmode="numeric"`,s.h)}</div><button type="button" class="x" data-act="rmslot" data-v="${i}" aria-label="Bu saati sil">×</button></div>`).join('')}
+   ${cd.slots.map((s,i)=>`<div class="frow"><label class="field">Gün<select data-f="slots.${i}.day">${[1,2,3,4,5,6,0].map(d=>`<option value="${d}"${+s.day===d?' selected':''}>${DAYS[d]}</option>`).join('')}</select></label>${field('Başlangıç',`data-f="slots.${i}.start" type="time"`,s.start)}<div style="flex:0 0 58px;display:flex">${field('Saat',`data-f="slots.${i}.h" type="number" min="1" max="12" inputmode="numeric"`,s.h)}</div><button type="button" class="x" data-act="rmslot" data-v="${i}" aria-label="Bu saati sil">×</button></div><div class="seg" role="group" aria-label="${i+1}. saatin türü">${['Ders','Lab'].map((n,l)=>`<button type="button" class="${!!s.lab===!!l?'on':''}" data-act="slab" data-v="${i}|${l}">${n}</button>`).join('')}</div>`).join('')}
    <button class="btn" type="button" data-act="addslot">+ Gün ekle</button>
    ${cd.id?`<div class="label">Gün ve saat değişikliği</div>${seg('apply',{from:'Şu tarihten itibaren',all:'Tüm dönem'})}
    ${cd.apply==='from'?field('Yeni program başlangıcı','data-f="from" type="date"',cd.from)+'<div class="q">Bu tarihten önceki günler eski programla kalır.</div>':'<div class="q">Geçmişteki işaretlenmemiş günler de yeni programa göre hesaplanır.</div>'}
@@ -598,17 +601,24 @@ function saveCourse(){const x={...cd,name:cd.name.trim()};
   if(!x.name){toast('Ders adını yaz');return}
   if(settings.courses.some(y=>!y.deleted&&y.id!==x.id&&y.name.toLocaleLowerCase('tr')===x.name.toLocaleLowerCase('tr'))){toast('Bu isimde ders var');return}
   if(!x.slots.length||x.slots.some(s=>!/^\d\d:\d\d/.test(s.start)||!okNum(s.h,1,12))){toast('Gün ve saatleri kontrol et');return}
+  if(x.slots.every(s=>s.lab)){toast('En az bir saat Ders olmalı');return}
   if(x.mode==='pct'&&(!okNum(x.pct,0,100,false)||!okNum(x.pctWeeks,1,30))){toast('Yüzde ve haftayı kontrol et');return}
   if(x.mode==='hours'&&!okNum(x.limit,0,999)){toast('Hakkı saat olarak yaz');return}
-  x.slots=x.slots.map(s=>({day:+s.day,start:s.start.slice(0,5),h:+s.h}));
+  x.slots=x.slots.map(s=>({day:+s.day,start:s.start.slice(0,5),h:+s.h,...(s.lab&&{lab:true})}));
   x.pct=okNum(x.pct,0,100,false)?+x.pct:30;x.pctWeeks=okNum(x.pctWeeks,1,30)?+x.pctWeeks:12;x.limit=okNum(x.limit,0,999)?+x.limit:null;
   const {apply,from}=x,prev=settings.courses.find(y=>y.id===x.id);delete x.apply;delete x.from;
+  // Ders/Lab seçimi saat değiştirmez, tarih sormadan eski programa da işlenir
+  const same=(a,b)=>a.day===b.day&&a.start===b.start&&a.h===b.h,times=L=>JSON.stringify(L.map(s=>[s.day,s.start,s.h]));
   if(apply==='all')delete x.old;
-  else if(JSON.stringify(prev.slots)!==JSON.stringify(x.slots)){
+  else if(times(prev.slots)!==times(x.slots)){
     if(!isDay(from)||from<=settings.start||!inTerm(fromKey(from))){toast('Tarih dönemin içinde olmalı');return}
     const d=fromKey(from);d.setDate(d.getDate()-1);
     x.old=[...(prev.old||[]).filter(o=>o.until<from),{until:from,slots:slotsOn(prev,keyOf(d))}]}
   if(x.id)settings.courses=settings.courses.map(y=>y.id===x.id?x:y);else{x.id=newId('d');settings.courses.push(x)}
+  for(const o of x.old||[])o.slots=o.slots.map(s=>{const n=x.slots.find(y=>same(s,y)),{lab,...z}=s;return n?{...z,...(n.lab&&{lab:true})}:s});
+  // O güne girilmiş kayıt yeni türüne taşınır
+  for(const k in entries){const L=slotsOn(x,k).filter(s=>s.day===fromKey(k).getDay()),lab=L.every(s=>s.lab);if(!L.length||!lab&&L.some(s=>s.lab))continue;
+    const [a,b]=lab?[x.id,x.id+LAB]:[x.id+LAB,x.id],{[a]:it,...z}=entries[k].items||{};if(it&&!z[b])entries[k]={...entries[k],items:{...z,[b]:it}}}
   persist();render();openSettings();saved()}
 function setDeleted(id,v){settings.courses.find(y=>y.id===id).deleted=v;persist();render();openSettings()}
 
@@ -655,7 +665,7 @@ function switchTerm(id){const i=terms.findIndex(t=>t.settings.id===id);if(i<0)re
 function pendingDays(){const L=[],t=logicalToday();for(const d=fromKey(TRACK_FROM);d<t;d.setDate(d.getDate()+1))if(unmarked(d))L.unshift(new Date(d));return L}
 function openPending(){sheet('İşaretlenmemiş günler',`<h3>İşaretlenmemiş günler</h3><div class="q">İşaretlemediğin derslere girmiş sayılırsın.</div><div class="daylist pending">${pendingDays().map(d=>`<button class="btn" type="button" data-open="${keyOf(d)}">${d.getDate()} ${MONTHS[d.getMonth()]} ${DAYS[d.getDay()]}</button>`).join('')}</div><button class="btn" type="button" data-close="1">Kapat</button>`)}
 function openInfo(c){const x=COURSES.find(y=>y.c===c),{tot,att,sch,all}=compute(),left=x.lim-tot[c];
-  sheet('Ders durumu',`<h3>${esc(x.n)}</h3><div class="info"><span>Girdiğin</span><b>${att[c]} saat</b><span>Kaçırdığın</span><b>${tot[c]} saat</b><span>Hakkın</span><b>${x.lim} saat</b><span>Kalan</span><b class="${left<0?'danger':''}">${left<0?-left+' saat aşıldı':left+' saat'}</b></div><div>${forecast(c,left)}.</div><div class="q">${att[c]+tot[c]===sch[c]?`Sağlama: ${att[c]} girdin + ${tot[c]} kaçtı + ${all[c]-sch[c]} kaldı = ${all[c]} saat`:'Kaçan saat, bugüne kadarki ders saatinden fazla. Çeteleyi kontrol et.'}</div>
+  sheet('Ders durumu',`<h3>${esc(x.n)}</h3><div class="info"><span>Girdiğin</span><b>${att[c]} saat</b><span>Kaçırdığın</span><b>${tot[c]} saat</b><span>Hakkın</span><b>${x.lim} saat</b><span>Kalan</span><b class="${left<0?'danger':''}">${left<0?-left+' saat aşıldı':left+' saat'}</b>${all[c+LAB]?`<span>Lab (zorunlu)</span><b>${att[c+LAB]} / ${all[c+LAB]} saat</b>${tot[c+LAB]?`<span>Kaçırdığın lab</span><b class="danger">${tot[c+LAB]} saat</b>`:''}`:''}</div><div>${forecast(c,left)}.</div><div class="q">${att[c]+tot[c]===sch[c]?`Sağlama: ${att[c]} girdin + ${tot[c]} kaçtı + ${all[c]-sch[c]} kaldı = ${all[c]} saat`:'Kaçan saat, bugüne kadarki ders saatinden fazla. Çeteleyi kontrol et.'}</div>
    <div class="btns"><button class="btn" type="button" data-act="course" data-v="${esc(c)}">Dersi düzenle</button><button class="btn primary" type="button" data-close="1">Kapat</button></div>`)}
 let tab='bugun';
 function showTitle(){$('title').textContent={bugun:$('title').dataset.bugun,takvim:'Takvim',donem:'Dönem',ayarlar:'Ayarlar'}[tab]}
@@ -710,7 +720,7 @@ function calList(){const L=[],now={history,entries,settings};
   return L}
 function termLessons(){const L=[],at=(d,m)=>{const e=new Date(d);e.setDate(e.getDate()+Math.floor(m/1440));return keyOf(e)+'T'+fromMin(m%1440)};
   for(const d=new Date(TERM_START);inTerm(d);d.setDate(d.getDate()+1)){const rec=(entries[keyOf(d)]||{}).items||{};
-    for(const s of slotsOf(d)){const it=rec[s.c];if(!it||it.status!=='off'&&calc(it).a)L.push([nameOf(s.c).replace(/([^\d\s])(\d)/,'$1 $2')+' Ders',at(d,s.m),at(d,s.m+s.h*60-10)])}}
+    for(const s of slotsOf(d)){const it=rec[s.c];if(!it||it.status!=='off'&&calc(it).a)L.push([nameOf(s.c).replace(/([^\d\s])(\d)/,'$1 $2')+(s.c.endsWith(LAB)?'':' Ders'),at(d,s.m),at(d,s.m+s.h*60-10)])}}
   return L}
 async function syncCal(){const g=gCfg();if(!g||gBusy)return;const L=calList(),now=JSON.stringify(L),first=new Date(Math.min(...[settings,...terms.map(t=>t.settings)].map(s=>fromKey(s.start))));if(now===g.sent)return;
   first.setDate(first.getDate()-120); // dönem başlangıcı ileri alınırsa eski dersler de silinsin
@@ -735,14 +745,15 @@ let plan={};
 function togglePlan(v){const [k,...id]=v.split('|'),c=id.join('|'),d=fromKey(k),L=schedOf(d).filter(x=>!((entries[k]||{}).items||{})[x[0]]&&(!c||x[0]===c)).map(x=>[k+'|'+x[0],x[1]]);
   const all=L.every(([a])=>plan[a]);for(const [a,h] of L)if(all)delete plan[a];else plan[a]=h;renderCal()}
 function savePlan(v){const days={};planText();
-  for(const a in plan){const k=a.slice(0,10),c=a.slice(11),it={status:v,sched:plan[a],attended:0};if(v==='off')it.off=COURSES.find(x=>x.c===c).off;(days[k]=days[k]||{...(entries[k]||{}).items})[c]=it}
+  for(const a in plan){const k=a.slice(0,10),c=a.slice(11),it={status:v,sched:plan[a],attended:0};if(v==='off')it.off=courseOf(c).off;(days[k]=days[k]||{...(entries[k]||{}).items})[c]=it}
   for(const k in days)putDay(k,days[k]);plan={};persist();render();saved()}
 function planText(){const S={};for(const a in plan){const c=a.slice(11),s=schedOf(fromKey(a.slice(0,10))).find(x=>x[0]===c);if(s)S[c]=(S[c]||0)+s[1];else delete plan[a]}
-  const {tot}=compute(),L=COURSES.filter(x=>S[x.c]);if(!L.length)return '<div class="foot">Gelecek bir derse dokun: gelmezsen kaç saat hakkın kalacağını gör, gelmeyeceğini veya iptali işaretle.</div>';
-  return `<div class="planbox"><div class="plan"><div>${L.map(x=>{const a=x.lim-tot[x.c],b=a-S[x.c];return `<div><b>${esc(x.n)}</b> kalan ${a} → <b class="${b<0?'danger':''}">${b<0?-b+' saat aşılır':b+' saat'}</b></div>`}).join('')}</div><button class="btn" type="button" data-act="clearplan">Temizle</button></div><div class="btns"><button class="btn" type="button" data-act="saveplan" data-v="on">Gelmeyeceğim</button><button class="btn" type="button" data-act="saveplan" data-v="off">Ders iptal</button></div></div>`}
+  const {tot}=compute(),L=COURSES.filter(x=>S[x.c]),labs=Object.keys(S).filter(c=>c.endsWith(LAB));if(!L.length&&!labs.length)return '<div class="foot">Gelecek bir derse dokun: gelmezsen kaç saat hakkın kalacağını gör, gelmeyeceğini veya iptali işaretle.</div>';
+  return `<div class="planbox"><div class="plan"><div>${L.map(x=>{const a=x.lim-tot[x.c],b=a-S[x.c];return `<div><b>${esc(x.n)}</b> kalan ${a} → <b class="${b<0?'danger':''}">${b<0?-b+' saat aşılır':b+' saat'}</b></div>`}).join('')}${labs.map(c=>`<div><b>${esc(nameOf(c))}</b> zorunlu, devamsızlık hakkı yok</div>`).join('')}</div><button class="btn" type="button" data-act="clearplan">Temizle</button></div><div class="btns"><button class="btn" type="button" data-act="saveplan" data-v="on">Gelmeyeceğim</button><button class="btn" type="button" data-act="saveplan" data-v="off">Ders iptal</button></div></div>`}
 const ACT={force:()=>{closeSheet();cloudBackup(true,true)},cloud:openCloud,theme:setTheme,pending:openPending,info:openInfo,ics:exportIcs,plan:togglePlan,saveplan:savePlan,gcal:openGcal,gcopy:()=>navigator.clipboard.writeText(GCODE).then(()=>toast('Kod kopyalandı'),()=>toast('Kopyalanamadı')),gsave:saveGcal,goff:()=>{localStorage.removeItem(GK);gErr='';renderGcal();closeSheet();toast('Bağlantı kesildi')},clearplan:()=>{plan={};renderCal()},tab:setTab,quick,undo,all:markAll,half:v=>{hd.half=!!v;hd.from=v?'13:00':'';drawHolidays()},holidays:openHolidays,addhol:addHoliday,delhol:i=>setHolidays(settings.holidays.filter((_,j)=>j!==+i)),courses:openSettings,course:openCourse,savecourse:saveCourse,undel:id=>setDeleted(id,false),
   delcourse:()=>{if(!confirmCourse){confirmCourse=true;drawCourse()}else setDeleted(cd.id,true)},
   addslot:()=>{const l=cd.slots[cd.slots.length-1];cd.slots.push({day:l?(+l.day+1)%7:1,start:l?l.start:'09:30',h:l?l.h:3});drawCourse()},
+  slab:v=>{const [i,l]=v.split('|');cd.slots[i].lab=l==='1';drawCourse()},
   rmslot:i=>{cd.slots.splice(+i,1);drawCourse()},cset:v=>{const [f,k]=v.split('|');cd[f]=k;drawCourse()},
   off:v=>{const i=v.indexOf('|');draft[v.slice(i+1)].off=v.slice(0,i);drawSheet()},
   term:openTerms,saveterm:saveTerm,switch:switchTerm,newterm:()=>{td={name:'',start:mondayKey(new Date()),weeks:settings.weeks,isNew:true};drawTerm()}};
@@ -783,7 +794,7 @@ document.addEventListener('click',e=>{
   if(el.dataset.calmode){calMode=el.dataset.calmode;try{localStorage.setItem('yoklama_calmode',calMode)}catch(_){}renderCal();return}
   if(el.dataset.calw||el.dataset.cal){shiftCal(+(el.dataset.calw||el.dataset.cal));return}
   if(el.dataset.open){openSheet(el.dataset.open,el.dataset.only);return}
-  if(el.dataset.set){const c=el.dataset.set,a=el.dataset.a;const it={...draft[c]};if(a==='off'){if(it.status!=='off')it.off=COURSES.find(x=>x.c===c).off;it.status='off';it.attended=0}else{it.status='on';it.attended=+a;delete it.off}draft[c]=it;drawSheet();return}
+  if(el.dataset.set){const c=el.dataset.set,a=el.dataset.a;const it={...draft[c]};if(a==='off'){if(it.status!=='off')it.off=courseOf(c).off;it.status='off';it.attended=0}else{it.status='on';it.attended=+a;delete it.off}draft[c]=it;drawSheet();return}
   if(el.dataset.nav){const d=fromKey(sheetKey);d.setDate(d.getDate()+Number(el.dataset.nav));openSheet(keyOf(d));return}
   if(el.dataset.save){save();return}
   if(el.dataset.del){del();return}
