@@ -17,7 +17,8 @@ iPhone'da ana ekrana ekli olarak kullanılıyor. `main`'e push etmek canlıya al
 - Push etmeden önce:
   1. Sayfayı tarayıcıda aç, konsol hatası olmadığını ve eski kayıtların doğru yüklendiğini kontrol et.
   2. Şunları da dene: eski biçim kayıt, boş uygulama, bozuk ve zararlı yedek dosyası, geçersiz girişler, sayfayı yenileme, telefon genişliği, iki tema.
-  3. Ne değiştiğini söyle ve onay al.
+  3. **Her yeni özellikte yan etki testi yap.** Sadece yeni özelliği değil, dokunduğu her yeri de dene: bütün ekranlar ve paneller, iki tema, 320 px genişlik, yenileme, geri alma, yedek alıp yükleme, dolu hafıza, eski kayıt. Sonra eski testlerin hepsini baştan çalıştır.
+  4. Ne değiştiğini söyle ve onay al.
 
 ## Veri yapısı
 
@@ -42,7 +43,15 @@ iPhone'da ana ekrana ekli olarak kullanılıyor. `main`'e push etmek canlıya al
 - `courses.old`: `[{ until, slots }]`, `until` gününden önce geçerli olan eski program. Program dönem ortasında değişmediyse yoktur.
 - `courses.mode`: `pct` (yüzde) veya `hours` (elle saat). `courses.off`: "Ders yok" için hazır gelen şık.
 
-Diğer anahtarlar: `yoklama_cloud`, `yoklama_calmode` (takvim görünümü), `yoklama_tema` (`light` / `dark`, yoksa telefonun ayarı), `yoklama_v1_eski` (yeni yapıya geçmeden önceki kaydın kopyası), `yoklama_v1_bozuk` (okunamayan kaydın kopyası).
+Diğer anahtarlar: `yoklama_cloud`, `yoklama_calmode` (takvim görünümü), `yoklama_tema` (`light` / `dark`; "Otomatik" seçiliyse yoktur, telefonun ayarı geçerlidir), `yoklama_v1_eski` (yeni yapıya geçmeden önceki kaydın kopyası), `yoklama_v1_bozuk` (okunamayan kaydın kopyası).
+
+`yoklama_cloud` alanları: `repo`, `token`, `last` (son tam yedek), `lastDay`, `prunedDay`, `dirty` (yedeklenmemiş değişiklik var), `trying` ve `wrote` (bu cihazın yazmayı denediği ve yazdığı `savedAt`).
+
+### Bulut yedeği kuralları
+
+- Aynı anda tek yedek çalışır, sırada bekleyen varsa bitince yeniden alınır. Yarım kalan yedek uygulama açılınca veya öne gelince tamamlanır.
+- Buluttaki `savedAt` bu cihazın bildiğinden yeniyse üzerine yazılmaz. Uyarı çıkar, kullanıcı ya geri yükler ya da "Bu cihazdakini buluta yaz"a basar.
+- Yedek sürerken ayar değişmiş olabilir, bu yüzden `patchCloud()` sadece kendi alanlarını yazar.
 
 ### Eski kayıtlar
 
@@ -54,7 +63,7 @@ Kaydetme, bulut yedeği ve dosya yedeği `snapshot()` kullanır; yükleme ve ger
 
 `applySettings()` aktif dönemden `COURSES`, `TERM_START`, `TRACK_FROM` ve `WEEKS` değerlerini kurar. Bir günün programı `slotsOf(gün)` ve `schedOf(gün)` ile bulunur. Dersler ve dönemler uygulamadaki "Dersler" ve "Dönem" düğmelerinden düzenlenir, koda ders eklenmez.
 
-Gün 05:00'te değişir: gece 05:00'ten önce uygulama hâlâ önceki günü "bugün" sayar (`logicalToday`).
+Gün 05:00'te değişir: gece 05:00'ten önce uygulama hâlâ önceki günü "bugün" sayar (`logicalToday`). Uygulama açık kalırsa `wake()` gün değişince ekranı yeniler.
 
 ## Hesap nasıl yapılıyor
 
@@ -67,6 +76,8 @@ devamsızlık = haftalık tablodaki sayılar + günlük kayıtlarda (ders saati 
 ```
 
 Haftalık tabloda bir hücre değişince, o haftanın günlük kayıtlarından gelen kısım korunur ve sadece fark `history.weeks`'e yazılır.
+
+Elle yazılan saat haftanın işaretlenmemiş derslerine ait sayılır. Gün sonradan işaretlenince `saveDay()` o kadarını `history.weeks`'ten düşer, aynı saat iki kez sayılmaz. Örnek: haftada 3 saatlik derse çeteleden 3 yazıldı, sonra o gün "girmedim" yapıldı: toplam 3 kalır, 6 olmaz. "Girdim" yapılırsa 0 olur.
 
 ### 2. Programdaki saat
 
@@ -85,6 +96,8 @@ Haftalık tabloda bir hücre değişince, o haftanın günlük kayıtlarından g
 ```
 girilen = programdaki saat − devamsızlık   (0'ın altına inmez)
 ```
+
+Bugün ekranındaki kutuda "Girilen 42/56" gibi görünür. Sağdaki sayı (`all`) bütün dönemin ders saatidir, tatiller ve "Saatten düş" çıkarılır. Derse dokununca açılan panelde sağlama satırı vardır: girilen + kaçan + kalan = toplam. Bu satır ana ekrana konmaz.
 
 Ayrı toplanmaz. Ayrı toplanırsa tablodan düzeltme yapıldığında aynı saat iki kez sayılır.
 
@@ -134,7 +147,7 @@ Renkli kutular ve çetele. Alt sekmeler: Bugün, Takvim, Dönem, Ayarlar. Ekranl
 - Takvim parmakla kaydırılır. Bulut yedeği 3 gündür alınamadıysa Bugün ekranında uyarı çıkar.
 - Renkler `:root` içindeki değişkenlerden gelir, açık ve koyu tema birlikte güncellenir. Yeşil = girdim veya rahat, sarı = kısmen veya dikkat, kırmızı = devamsızlık veya sınırda.
 - Dokunulan alan en az 44 px olsun. Paneller `sheet()` ile açılır.
-- Kaydeden her işlem `toast('…', true)` ile "Geri al" gösterir. `saveLocal()` bir önceki hali tutar, `undo()` onu geri yükler.
+- Kaydeden her işlem `saved('…')` ile "Geri al" gösterir, hafıza doluysa "Kaydedilemedi" yazar. `saveLocal()` bir önceki hali tutar, `undo()` onu geri yükler.
 
 ## Kontrol örnekleri
 
