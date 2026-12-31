@@ -43,7 +43,7 @@ iPhone'da ana ekrana ekli olarak kullanılıyor. `main`'e push etmek canlıya al
 - `courses.old`: `[{ until, slots }]`, `until` gününden önce geçerli olan eski program. Program dönem ortasında değişmediyse yoktur.
 - `courses.mode`: `pct` (yüzde) veya `hours` (elle saat). `courses.off`: "Ders yok" için hazır gelen şık.
 
-Diğer anahtarlar: `yoklama_cloud`, `yoklama_calmode` (takvim görünümü), `yoklama_tema` (`light` / `dark`; "Otomatik" seçiliyse yoktur, telefonun ayarı geçerlidir), `yoklama_v1_eski` (yeni yapıya geçmeden önceki kaydın kopyası), `yoklama_v1_bozuk` (okunamayan kaydın kopyası).
+Diğer anahtarlar: `yoklama_cloud`, `yoklama_gcal` (Google Takvim linki `url`, son gönderilen liste `sent`, zamanı `last`), `yoklama_calmode` (takvim görünümü), `yoklama_tema` (`light` / `dark`; "Otomatik" seçiliyse yoktur, telefonun ayarı geçerlidir), `yoklama_v1_eski` (yeni yapıya geçmeden önceki kaydın kopyası), `yoklama_v1_bozuk` (okunamayan kaydın kopyası).
 
 `yoklama_cloud` alanları: `repo`, `token`, `last` (son tam yedek), `lastDay`, `prunedDay`, `dirty` (yedeklenmemiş değişiklik var), `trying` ve `wrote` (bu cihazın yazmayı denediği ve yazdığı `savedAt`).
 
@@ -52,6 +52,13 @@ Diğer anahtarlar: `yoklama_cloud`, `yoklama_calmode` (takvim görünümü), `yo
 - Aynı anda tek yedek çalışır, sırada bekleyen varsa bitince yeniden alınır. Yarım kalan yedek uygulama açılınca veya öne gelince tamamlanır.
 - Buluttaki `savedAt` bu cihazın bildiğinden yeniyse üzerine yazılmaz. Uyarı çıkar, kullanıcı ya geri yükler ya da "Bu cihazdakini buluta yaz"a basar.
 - Yedek sürerken ayar değişmiş olabilir, bu yüzden `patchCloud()` sadece kendi alanlarını yazar.
+
+### Google Takvim
+
+- Tek yönlüdür: uygulama → kullanıcının kendi Apps Script'i → "Dersler" takvimi. Script'in metni koddaki `GCODE`'dur, kullanıcı onu kendi Google hesabına bir kere yapıştırır.
+- `calList()` gidilecek dersleri verir. Tatil, "Ders yok" ve hiç girilmeyen ders listede olmaz, bu yüzden Google'dan da silinir. Liste değişmediyse gönderilmez.
+- Script sadece bugünden sonrasına ve açıklaması "Yoklama Defteri" olan etkinliklere dokunur.
+- Link şifre gibidir: yedeğe, konsola ve repoya yazılmaz. `GCODE` değişirse kullanıcının Google'da yeni sürüm dağıtması gerekir, mecbur kalmadıkça değiştirme.
 
 ### Eski kayıtlar
 
@@ -124,7 +131,7 @@ Kutu rengi: kalan ≤ 2 ise kırmızı, kalan ≤ hakkın yarısı ise sarı, di
 
 Derse dokununca çıkan "N kez daha gelmeyebilirsin" yazısı: bugünden sonraki işaretlenmemiş ders günleri sırayla toplanır, kalan hakkı aşmadan kaç tanesi sığıyorsa o yazılır.
 
-Takvimde gelecek derse dokunmak "gelmezsem ne olur" hesabıdır, hiçbir şey kaydetmez.
+Takvimde gelecek derse dokunmak "gelmezsem ne olur" hesabıdır, kendisi hiçbir şey kaydetmez. Altında çıkan "Gelmeyeceğim" (0 saat girildi) ve "Ders iptal" ("Ders yok", ders ayarındaki şıkla) düğmeleri seçili dersleri kaydeder.
 
 ### 5. "Ders yok" şıkları
 

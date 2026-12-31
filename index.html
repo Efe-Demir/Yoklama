@@ -11,18 +11,18 @@
 /* Tasarım: renkli kutular ve çetele. Yeşil rahat, sarı dikkat, kırmızı sınırda veya devamsızlık */
 :root{
   --bg:#ffffff; --surface:#ffffff; --surface2:#f0f0f4; --line:#e0e0e8;
-  --fg:#15131f; --muted:#666378; --accent:#15131f; --accent-ink:#ffffff; --rule:#e3e3ea;
+  --fg:#15131f; --muted:#666378; --accent:#15131f; --accent-ink:#ffffff; --rule:#e3e3ea; --grid:#c6c6d0;
   --ok:#12704a; --ok-bg:#c9f2dc; --warn:#7d5200; --warn-bg:#ffe7a8; --crit:#b3203a; --crit-bg:#ffd3d8;
   --font-ui:"Figtree",system-ui,-apple-system,"Segoe UI",sans-serif; --font-num:var(--font-ui);
   --font-display:"Space Grotesk","Figtree",system-ui,sans-serif; --r:22px;
 }
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
   --bg:#121118; --surface:#121118; --surface2:#23212d; --line:#393645;
-  --fg:#f4f2fb; --muted:#a5a1b8; --accent:#f4f2fb; --accent-ink:#121118; --rule:#322f3f;
+  --fg:#f4f2fb; --muted:#a5a1b8; --accent:#f4f2fb; --accent-ink:#121118; --rule:#322f3f; --grid:#524f62;
   --ok:#74e3b0; --ok-bg:#17402f; --warn:#ffd166; --warn-bg:#453512; --crit:#ff95a3; --crit-bg:#4c1f2b; color-scheme:dark;}}
 :root[data-theme="dark"]{
   --bg:#121118; --surface:#121118; --surface2:#23212d; --line:#393645;
-  --fg:#f4f2fb; --muted:#a5a1b8; --accent:#f4f2fb; --accent-ink:#121118; --rule:#322f3f;
+  --fg:#f4f2fb; --muted:#a5a1b8; --accent:#f4f2fb; --accent-ink:#121118; --rule:#322f3f; --grid:#524f62;
   --ok:#74e3b0; --ok-bg:#17402f; --warn:#ffd166; --warn-bg:#453512; --crit:#ff95a3; --crit-bg:#4c1f2b; color-scheme:dark;}
 html,body{background:var(--bg);color:var(--fg)}
 body{font-family:var(--font-ui);font-size:15px;line-height:1.45;font-variant-numeric:tabular-nums;-webkit-tap-highlight-color:transparent}
@@ -108,16 +108,20 @@ details.log summary .arr{transition:transform .2s;color:var(--muted)} details.lo
 .wkd.today{background:var(--accent);color:var(--accent-ink)} .wkd.today span{color:inherit}
 .wkt{grid-column:1;font-size:11px;color:var(--muted);padding-top:2px}
 .hol{border-radius:10px;margin-bottom:4px;display:flex;align-items:center;justify-content:center;writing-mode:vertical-rl;font-size:13px;font-weight:600;color:var(--muted);background:repeating-linear-gradient(135deg,var(--surface2) 0 6px,transparent 6px 12px);overflow:hidden}
+/* takvim çizgileri: saat başları ve gün araları */
+.hl{border-top:1px solid var(--grid);margin-top:-1px;pointer-events:none} .vl{border-left:1px solid var(--grid);margin-left:-3px;pointer-events:none}
 .blk{min-width:0;min-height:0;border:0;border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:2px;margin:0 0 4px;text-align:center;line-height:1.1;font-size:11px;overflow:hidden}
 .blk b{font-weight:700;font-size:11.5px;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .blk small{font-size:10.5px;font-weight:600}
 .blk.full{background:var(--ok-bg);color:var(--ok)} .blk.miss{background:var(--crit-bg);color:var(--crit)} .blk.part{background:var(--warn-bg);color:var(--warn)}
 .blk.future,.blk.pre{background:var(--surface2);color:var(--muted)}
-.blk.todo{background:transparent;color:var(--fg);box-shadow:inset 0 0 0 1.5px var(--muted)}
+.blk.todo{background:var(--bg);color:var(--fg);box-shadow:inset 0 0 0 1.5px var(--muted)}
 .blk.off{background:var(--surface2);color:var(--muted);text-decoration:line-through}
 .blk.plan{background:var(--crit-bg);color:var(--crit);box-shadow:inset 0 0 0 1.5px var(--crit)}
+.planbox{position:sticky;bottom:calc(60px + env(safe-area-inset-bottom,0px));z-index:2;background:var(--bg);display:flex;flex-direction:column;gap:10px;padding-bottom:12px} .planbox .btns{display:flex;gap:10px} .planbox .btns .btn{flex:1}
 div.plan{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:14px;border-top:1px solid var(--rule);padding-top:12px}
-.calgrid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.calgrid{display:grid;grid-template-columns:repeat(7,1fr);gap:5px}
+.calgrid>:not(.dow){position:relative} .calgrid>:not(.dow)::after{content:'';position:absolute;inset:-3px;border:1px solid var(--grid);pointer-events:none}
 .calgrid .dow{font-size:12px;font-weight:600;color:var(--muted);text-align:center;padding-bottom:2px}
 .cd{aspect-ratio:1;min-width:0;border:0;border-radius:12px;background:transparent;font-size:15px;font-weight:600;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;color:var(--muted);padding:0}
 .cd i,.lg{display:inline-block;width:7px;height:7px;border-radius:50%;box-sizing:border-box}
@@ -125,7 +129,7 @@ div.plan{display:flex;justify-content:space-between;align-items:center;gap:12px;
 .cd.full{background:var(--ok-bg)} .cd.part{background:var(--warn-bg)} .cd.miss{background:var(--crit-bg)}
 .cd.free{background:repeating-linear-gradient(135deg,var(--surface2) 0 4px,transparent 4px 8px)}
 .full i,.lg.full{background:var(--ok)} .part i,.lg.part{background:var(--warn)} .miss i,.lg.miss{background:var(--crit)} .todo i,.lg.todo{border:1.5px solid var(--muted)} .off i,.lg.off{background:var(--muted)} .lg.future{background:var(--line)}
-.cd.today{outline:2px solid var(--accent);outline-offset:-2px} .cd.has:disabled{opacity:.5} button:disabled{cursor:default}
+.cd.today{outline:2px solid var(--accent);outline-offset:-2px} .cd.has:disabled{color:var(--muted);background:color-mix(in srgb,var(--surface2) 50%,transparent)} button:disabled{cursor:default}
 .legend{display:flex;flex-wrap:wrap;gap:8px 14px;font-size:12px;color:var(--muted)} .legend span{display:inline-flex;align-items:center;gap:5px}
 
 /* ayarlar listesi, düğmeler, form */
@@ -200,6 +204,7 @@ button.srow{width:100%;text-align:left} .srow .btn{background:var(--bg)} .srow .
     </div>
     <div class="list">
       <button class="item" type="button" data-act="ics"><span>Takvime aktar<small>Telefonun her ders bitince hatırlatır</small></span></button>
+      <button class="item" type="button" data-act="gcal"><span>Google Takvim<small id="gcalLbl">Kapalı</small></span></button>
       <button class="item" id="xlsxBtn" type="button"><span>Excel indir<small>Haftalık tablo ve günlük kayıtlar</small></span></button>
     </div>
     <div class="list">
@@ -219,7 +224,7 @@ button.srow{width:100%;text-align:left} .srow .btn{background:var(--bg)} .srow .
 <div id="sheetHost"></div>
 
 <script>
-const VERSION='v7 · 31.12.2026'; // her push'ta artır
+const VERSION='v8 · 31.12.2026'; // her push'ta artır
 // 2026 güz programı: sadece ayarsız eski kayıtları yeni yapıya taşırken kullanılır
 const LEGACY_ID='2026-guz';
 const LEGACY={id:LEGACY_ID,name:'2026 Güz',start:'2026-09-14',weeks:14,track:'2026-10-14',courses:[
@@ -273,7 +278,7 @@ const mondayKey=d=>keyOf(mondayOf(d));
 const newId=p=>p+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const emptyTerm=()=>({id:newId('t'),name:'Yeni dönem',start:mondayKey(new Date()),weeks:14,track:mondayKey(new Date()),courses:[]});
 const hasData=()=>!!(settings&&(settings.courses.length||Object.keys(entries).length||Object.keys(history).length));
-function persist(){saveLocal();scheduleCloud()}
+function persist(){saveLocal();scheduleCloud();clearTimeout(gTimer);gTimer=setTimeout(syncCal,2000)}
 // Bozuk veya zararlı yedek içeri girmesin: yüklemeden önce biçimi kontrol edilir
 const isDay=v=>typeof v==='string'&&/^\d{4}-\d\d-\d\d$/.test(v);
 const isObj=v=>!!v&&typeof v==='object'&&!Array.isArray(v);
@@ -478,6 +483,8 @@ function renderWeekCal(mode){const tk=keyOf(logicalToday());if(!calWeek)calWeek=
   // 10 dakikalık satırlar; saat etiketleri en erken dersten başlar
   const m0=all.length?Math.min(...all.map(s=>toMin(s.start))):570,m1=all.length?Math.max(...all.map(s=>toMin(s.start)+s.h*60)):1050;
   let g=`<div class="wkgrid" style="--days:${nd};grid-template-rows:37px repeat(${Math.ceil((m1-m0)/10)},8px)"><div style="grid-row:1;grid-column:1"></div>`+days.map((d,ci)=>`<button type="button" class="wkd${keyOf(d)===tk?' today':''}" ${keyOf(d)>tk?`data-act="plan" data-v="${keyOf(d)}|"`:`data-open="${keyOf(d)}"`}${!dayList(d,entries[keyOf(d)]).length?' disabled':''} aria-label="${nice(d)}, günün bütün dersleri" style="grid-column:${ci+2}">${['Pzt','Sal','Çar','Per','Cum','Cmt','Paz'][ci]}<span>${d.getDate()}</span></button>`).join('');
+  const end=Math.ceil((m1-m0)/10)+2;for(let i=2;i<=end;i+=6)g+=`<div class="hl" style="grid-column:2/-1;grid-row:${i}"></div>`;
+  for(let i=0;i<=nd;i++)g+=`<div class="vl" style="grid-column:${i+2};grid-row:2/${end}"></div>`;
   for(let m=m0;m<m1;m+=60)g+=`<div class="wkt" style="grid-row:${(m-m0)/10+2}/span 3">${fromMin(m)}</div>`;
   days.forEach((d,ci)=>{const k=keyOf(d),rec=(entries[k]||{}).items||{},open=slotsOf(d),L=slotsOf(d,null).map(s=>rec[s.c]?s:open.find(o=>o.c===s.c&&o.m===s.m)).filter(Boolean),hol=inTerm(d)&&holidayOf(d);if(hol&&offMin(hol)<m1){const a=Math.max(0,Math.round((offMin(hol)-m0)/10));g+=`<div class="hol" style="grid-column:${ci+2};grid-row:${a+2}/span ${Math.ceil((m1-m0)/10)-a}">${esc(hol.name)}</div>`}L.forEach((s,i)=>{const {c,h,m}=s,st=courseStatus(k,c,h);
     const clash=L.filter(o=>o!==s&&o.m<m+h*60&&m<o.m+o.h*60),side=clash.length?(clash.some(o=>L.indexOf(o)<i)?'margin-left:50%;':'margin-right:50%;'):'';
@@ -492,6 +499,7 @@ function renderMonthCal(mode){const t=logicalToday(),tk=keyOf(t);if(!calMonth){c
   for(let i=0;i<off;i++)h+='<div></div>';
   for(let dd=1;dd<=n;dd++){const d=new Date(y,m,dd),k=keyOf(d),has=dayList(d,entries[k]).length>0,st=dayStatus(k,d),dis=!has||k>tk;
     h+=`<button type="button" class="cd${has?' has':inTerm(d)&&holidayOf(d)?' free':''} ${st}${k===tk?' today':''}" data-open="${k}"${dis?' disabled':''} aria-label="${nice(d)}">${dd}<i></i></button>`}
+  h+='<div></div>'.repeat((42-off-n)%7);
   h+='</div><div class="legend"><span><i class="lg full"></i>Girdim</span><span><i class="lg part"></i>Kısmen</span><span><i class="lg miss"></i>Girmedim</span><span><i class="lg todo"></i>İşaretlenmedi</span><span><i class="lg off"></i>Ders yok</span></div>';
   $('cal').innerHTML=mode+h}
 let wEdit=null;
@@ -528,7 +536,7 @@ function drawSheet(){
     <div class="btns">${saved?`<button class="btn danger" type="button" data-del="1">${confirmDel?'Silmeyi onayla':'Kaydı sil'}</button>`:''}<button class="btn" type="button" data-close="1">Vazgeç</button>${list.length?'<button class="btn primary" type="button" data-save="1">Kaydet</button>':''}</div>`);
 }
 // Günü kaydeder. O haftaya çeteleden elle saat yazılmışsa bu güne düşen kısmı düşülür, iki kez sayılmaz
-function saveDay(k,items){const w=weekOf(fromKey(k)),old=(entries[k]||{}).items||{};let moved=false;
+function putDay(k,items){const w=weekOf(fromKey(k)),old=(entries[k]||{}).items||{};let moved=false;
   entries[k]={date:k,week:w,items,savedAt:new Date().toISOString()};
   for(const c in items){const man=Number(((history[c]||{}).weeks||{})[w]||0),n=calc(items[c]),o=old[c]?calc(old[c]):null;
     if(!man||o&&o.s===n.s&&o.a===n.a)continue;
@@ -536,7 +544,8 @@ function saveDay(k,items){const w=weekOf(fromKey(k)),old=(entries[k]||{}).items|
     let free=0;for(const d of weekDays(w)){const e=entries[keyOf(d)];if(!((e||{}).items||{})[c])for(const [x,h] of dayList(d,e))if(x===c)free+=h}
     const more=Math.max(0,n.s-n.a-(o?o.s-o.a:0)),max=o?man:free+Math.max(0,man-free-Number(items[c].sched||0)),left=Math.max(0,Math.min(man-more,max)),weeks={...history[c].weeks};
     if(left!==man)moved=true;if(left)weeks[w]=left;else delete weeks[w];history[c]={...history[c],weeks}}
-  persist();render();saved(moved?'Kaydedildi, çeteledeki saat güncellendi':'')}
+  return moved}
+function saveDay(k,items){const moved=putDay(k,items);persist();render();saved(moved?'Kaydedildi, çeteledeki saat güncellendi':'')}
 function save(){const items=sheetOnly?{...(entries[sheetKey]||{}).items,[sheetOnly]:draft[sheetOnly]}:draft,k=sheetKey;closeSheet();saveDay(k,items)}
 async function del(){
   if(!confirmDel){confirmDel=true;drawSheet();return}
@@ -670,14 +679,65 @@ function exportIcs(){const L=[],p=(k,m)=>k.replace(/-/g,'')+'T'+fromMin(m).repla
     L.push('BEGIN:VEVENT','UID:'+k+'-'+s.m+'-'+s.c+'@yoklama','DTSTAMP:'+p(keyOf(t),0)+'Z','DTSTART:'+p(k,s.m),'DTEND:'+endOf(d,s),'SUMMARY:'+txt(nameOf(s.c)),'BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:Yoklamanı işaretle','TRIGGER;RELATED=END:PT0M','END:VALARM','END:VEVENT')}
   if(!L.length){toast('Bu dönem aktarılacak ders kalmadı');return}
   saveBlob('dersler.ics',new Blob([['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Yoklama Defteri//TR',...L,'END:VCALENDAR',''].join('\r\n')],{type:'text/calendar'}))}
-// Gelmezsem ne olur: gelecek dersler seçilir, hiçbir şey kaydedilmez
+// Google Takvim: program değişince kullanıcının kendi Apps Script'ine gönderilir. Link sadece bu cihazda durur
+const GK='yoklama_gcal';let gTimer=null,gBusy=false,gErr='';
+const GCODE=String.raw`function doPost(e) {
+  const kilit = LockService.getScriptLock(), not = 'Yoklama Defteri';
+  let sonuc = { ok: true };
+  try {
+    kilit.waitLock(60000);
+    const { from, list } = JSON.parse(e.postData.contents), ayar = PropertiesService.getScriptProperties();
+    let takvim = ayar.getProperty('takvim') && CalendarApp.getCalendarById(ayar.getProperty('takvim'));
+    if (!takvim) {
+      takvim = CalendarApp.createCalendar('Dersler', { timeZone: 'Europe/Istanbul' });
+      ayar.setProperty('takvim', takvim.getId());
+    }
+    const tarih = s => new Date(s + ':00+03:00'), bas = tarih(from + 'T00:00'), yeni = {};
+    for (const [ad, a, b] of list) yeni[[ad, +tarih(a), +tarih(b)].join('|')] = [ad, tarih(a), tarih(b)];
+    // Aynı olanlara dokunma, artık olmayanları sil, eksikleri ekle
+    for (const x of takvim.getEvents(bas, new Date(+bas + 400 * 864e5))) {
+      if (x.getDescription() !== not || x.getStartTime() < bas) continue;
+      const k = [x.getTitle(), +x.getStartTime(), +x.getEndTime()].join('|');
+      if (yeni[k]) delete yeni[k]; else x.deleteEvent();
+    }
+    for (const [ad, a, b] of Object.values(yeni)) takvim.createEvent(ad, a, b, { description: not });
+  } catch (h) { sonuc = { ok: false, error: String(h) }; }
+  finally { kilit.releaseLock(); }
+  return ContentService.createTextOutput(JSON.stringify(sonuc)).setMimeType(ContentService.MimeType.JSON);
+}`;
+function gCfg(){try{return JSON.parse(localStorage.getItem(GK)||'null')}catch(e){return null}}
+// Gidilecek dersler: iptal edilen ve gelinmeyen ders listede olmaz
+function calList(){const L=[],at=(d,m)=>{const e=new Date(d);e.setDate(e.getDate()+Math.floor(m/1440));return keyOf(e)+'T'+fromMin(m%1440)};
+  for(const d=new Date(TERM_START);inTerm(d);d.setDate(d.getDate()+1)){const rec=(entries[keyOf(d)]||{}).items||{};
+    for(const s of slotsOf(d)){const it=rec[s.c];if(!it||it.status!=='off'&&calc(it).a)L.push([nameOf(s.c),at(d,s.m),at(d,s.m+s.h*60-10)])}}
+  return L}
+async function syncCal(){const g=gCfg();if(!g||gBusy)return;const L=calList(),now=JSON.stringify(L),from=keyOf(logicalToday());if(now===g.sent)return;
+  gBusy=true;gErr='';renderGcal();
+  try{const o=await(await fetch(g.url,{method:'POST',body:JSON.stringify({from,list:L.filter(x=>x[1]>=from)})})).json();if(!o.ok)throw new Error(o.error);
+    if((gCfg()||{}).url===g.url)localStorage.setItem(GK,JSON.stringify({url:g.url,sent:now,last:Date.now()}))}
+  catch(e){gErr='Gönderilemedi, uygulama açılınca yeniden denenir'}
+  gBusy=false;renderGcal();if(!gErr)syncCal()}
+function renderGcal(){const g=gCfg(),d=g&&g.last&&new Date(g.last);$('gcalLbl').textContent=!g?'Kapalı':gBusy?'Gönderiliyor…':gErr||(d?'Güncellendi: '+d.getDate()+' '+MONTHS[d.getMonth()]+' '+pad(d.getHours())+':'+pad(d.getMinutes()):'Açık')}
+function saveGcal(){const url=$('gcal-url').value.trim();if(!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(url)){toast('Link /exec ile bitmeli');return}
+  try{localStorage.setItem(GK,JSON.stringify({url}))}catch(e){toast('Kaydedilemedi: telefon hafızası dolu veya kapalı');return}closeSheet();toast('Dersler Google Takvim\'e gönderiliyor');syncCal()}
+function openGcal(){const g=gCfg();sheet('Google Takvim',`<h3>Google Takvim</h3>
+  <div class="q">Derslerin Google'da "Dersler" adlı ayrı bir takvime yazılır. İptal olan ve gelmeyeceğin dersler oradan silinir. Kurulum bir kere yapılır, bilgisayarda daha kolaydır.</div>
+  <ol class="q" style="margin:0;padding-left:20px"><li>"Kodu kopyala"ya bas.</li><li>script.google.com'da yeni proje aç, içindekini silip kodu yapıştır, kaydet.</li><li>Dağıt → Yeni dağıtım → Web uygulaması. Yürüten: ben. Erişimi olan: herkes.</li><li>İzin ver, çıkan linki buraya yapıştır.</li></ol>
+  <button class="btn" type="button" data-act="gcopy">Kodu kopyala</button>
+  <label class="srow" for="gcal-url"><b>Link</b><input id="gcal-url" type="url" style="width:70%;text-align:left" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="https://script.google.com/…/exec" value="${esc(g?g.url:'')}"></label>
+  <div class="q">Bu link şifre gibidir, kimseyle paylaşma. Yedeğe yazılmaz.</div>
+  <div class="btns">${g?'<button class="btn" type="button" data-act="goff">Bağlantıyı kes</button>':'<button class="btn" type="button" data-close="1">Vazgeç</button>'}<button class="btn primary" type="button" data-act="gsave">Kaydet ve gönder</button></div>`)}
+// Gelmezsem ne olur: gelecek dersler seçilir, düğmeye basılana kadar hiçbir şey kaydedilmez
 let plan={};
 function togglePlan(v){const [k,...id]=v.split('|'),c=id.join('|'),d=fromKey(k),L=schedOf(d).filter(x=>!((entries[k]||{}).items||{})[x[0]]&&(!c||x[0]===c)).map(x=>[k+'|'+x[0],x[1]]);
   const all=L.every(([a])=>plan[a]);for(const [a,h] of L)if(all)delete plan[a];else plan[a]=h;renderCal()}
+function savePlan(v){const days={};planText();
+  for(const a in plan){const k=a.slice(0,10),c=a.slice(11),it={status:v,sched:plan[a],attended:0};if(v==='off')it.off=COURSES.find(x=>x.c===c).off;(days[k]=days[k]||{...(entries[k]||{}).items})[c]=it}
+  for(const k in days)putDay(k,days[k]);plan={};persist();render();saved()}
 function planText(){const S={};for(const a in plan){const c=a.slice(11),s=schedOf(fromKey(a.slice(0,10))).find(x=>x[0]===c);if(s)S[c]=(S[c]||0)+s[1];else delete plan[a]}
-  const {tot}=compute(),L=COURSES.filter(x=>S[x.c]);if(!L.length)return '<div class="foot">Gelecek bir derse dokun, gelmezsen kaç saat hakkın kalacağını gör.</div>';
-  return `<div class="plan"><div>${L.map(x=>{const a=x.lim-tot[x.c],b=a-S[x.c];return `<div><b>${esc(x.n)}</b> kalan ${a} → <b class="${b<0?'danger':''}">${b<0?-b+' saat aşılır':b+' saat'}</b></div>`}).join('')}</div><button class="btn" type="button" data-act="clearplan">Temizle</button></div>`}
-const ACT={force:()=>{closeSheet();cloudBackup(true,true)},cloud:openCloud,theme:setTheme,pending:openPending,info:openInfo,ics:exportIcs,plan:togglePlan,clearplan:()=>{plan={};renderCal()},tab:setTab,quick,undo,all:markAll,half:v=>{hd.half=!!v;hd.from=v?'13:00':'';drawHolidays()},holidays:openHolidays,addhol:addHoliday,delhol:i=>setHolidays(settings.holidays.filter((_,j)=>j!==+i)),courses:openSettings,course:openCourse,savecourse:saveCourse,undel:id=>setDeleted(id,false),
+  const {tot}=compute(),L=COURSES.filter(x=>S[x.c]);if(!L.length)return '<div class="foot">Gelecek bir derse dokun: gelmezsen kaç saat hakkın kalacağını gör, gelmeyeceğini veya iptali işaretle.</div>';
+  return `<div class="planbox"><div class="plan"><div>${L.map(x=>{const a=x.lim-tot[x.c],b=a-S[x.c];return `<div><b>${esc(x.n)}</b> kalan ${a} → <b class="${b<0?'danger':''}">${b<0?-b+' saat aşılır':b+' saat'}</b></div>`}).join('')}</div><button class="btn" type="button" data-act="clearplan">Temizle</button></div><div class="btns"><button class="btn" type="button" data-act="saveplan" data-v="on">Gelmeyeceğim</button><button class="btn" type="button" data-act="saveplan" data-v="off">Ders iptal</button></div></div>`}
+const ACT={force:()=>{closeSheet();cloudBackup(true,true)},cloud:openCloud,theme:setTheme,pending:openPending,info:openInfo,ics:exportIcs,plan:togglePlan,saveplan:savePlan,gcal:openGcal,gcopy:()=>navigator.clipboard.writeText(GCODE).then(()=>toast('Kod kopyalandı'),()=>toast('Kopyalanamadı')),gsave:saveGcal,goff:()=>{localStorage.removeItem(GK);gErr='';renderGcal();closeSheet();toast('Bağlantı kesildi')},clearplan:()=>{plan={};renderCal()},tab:setTab,quick,undo,all:markAll,half:v=>{hd.half=!!v;hd.from=v?'13:00':'';drawHolidays()},holidays:openHolidays,addhol:addHoliday,delhol:i=>setHolidays(settings.holidays.filter((_,j)=>j!==+i)),courses:openSettings,course:openCourse,savecourse:saveCourse,undel:id=>setDeleted(id,false),
   delcourse:()=>{if(!confirmCourse){confirmCourse=true;drawCourse()}else setDeleted(cd.id,true)},
   addslot:()=>{const l=cd.slots[cd.slots.length-1];cd.slots.push({day:l?(+l.day+1)%7:1,start:l?l.start:'09:30',h:l?l.h:3});drawCourse()},
   rmslot:i=>{cd.slots.splice(+i,1);drawCourse()},cset:v=>{const [f,k]=v.split('|');cd[f]=k;drawCourse()},
@@ -731,12 +791,12 @@ $('xlsxBtn').addEventListener('click',exportXlsx);
 document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.dataset.wk){e.preventDefault();e.target.click();return}if(e.key==='Escape')closeSheet()});
 
 $('ver').textContent=VERSION;
-loadStore();lastSaved=JSON.stringify(snapshot());setTab('bugun');render();renderCloud();
+loadStore();lastSaved=JSON.stringify(snapshot());setTab('bugun');render();renderCloud();renderGcal();syncCal();
 $('cloudBtn').addEventListener('click',openCloud);
 resumeCloud();
 // Uygulama arka plandan dönünce veya gün değişince ekranı tazele
-function wake(){if(document.visibilityState==='hidden'){const c=cloudCfg();if(c&&c.dirty)cloudBackup(false);return}
-  if(shownDay!==keyOf(logicalToday())){calWeek=calMonth=null;render()}renderCloud();resumeCloud()}
+function wake(){if(document.visibilityState==='hidden'){const c=cloudCfg();if(c&&c.dirty)cloudBackup(false);syncCal();return}
+  if(shownDay!==keyOf(logicalToday())){calWeek=calMonth=null;render()}renderCloud();resumeCloud();syncCal()}
 document.addEventListener('visibilitychange',wake);window.addEventListener('pageshow',e=>{if(e.persisted)wake()});
 setInterval(()=>{if(document.visibilityState==='visible'&&shownDay!==keyOf(logicalToday()))wake()},30000);
 $('bakBtn').addEventListener('click',()=>saveBlob('yoklama_yedek_'+keyOf(new Date())+'.json',new Blob([JSON.stringify(snapshot(),null,1)],{type:'application/json'})));
