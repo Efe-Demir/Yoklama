@@ -1,0 +1,131 @@
+# Yoklama Defteri
+
+Tek dosyalık (`index.html`) devamsızlık takip uygulaması. GitHub Pages'te yayında: https://efe-demir.github.io/Yoklama/
+iPhone'da ana ekrana ekli olarak kullanılıyor. `main`'e push etmek canlıya almak demektir.
+
+## Kurallar
+
+- **Veri kaybı olmasın.** Kayıtlar telefonda localStorage'da: `yoklama_v1` (dönemler, dersler ve kayıtlar) ve `yoklama_cloud` (repo + token). Bu anahtarları ve veri yapısını bozma. Yapı değişecekse eski veriyi otomatik dönüştür.
+- **Yedek mantığını bozma.** Yedekler private `Efe-Demir/yoklama-data` reposuna gider: `data.json` ve `yedek/YYYY-MM-DD.json`. O repoya elle dokunma, uygulama kendisi yazar.
+- **Bu repo public.** Token veya kişisel kayıt commit etme.
+- Tek dosya kalsın. Framework veya build adımı ekleme.
+- Arayüz Türkçe ve mobil öncelikli. Açık ve koyu tema çalışmaya devam etsin.
+- **Kodu basit tut.** İşi gören en kısa ve okunur çözümü yaz, hazır tarayıcı fonksiyonu varsa onu kullan. Basit iş için fazladan katman veya yüz satırlık kod ekleme.
+- **Güvenlik açığı bırakma.** Kullanıcıdan veya yedekten gelen metni ekrana `esc()` ile bas. Yeni ayar alanını `okData()` kontrolüne ekle. Token ekrana, yedeğe veya konsola yazılmaz.
+- Onay almadan istenenin dışında bir şey değiştirme.
+- Push etmeden önce:
+  1. Sayfayı tarayıcıda aç, konsol hatası olmadığını ve eski kayıtların doğru yüklendiğini kontrol et.
+  2. Şunları da dene: eski biçim kayıt, boş uygulama, bozuk ve zararlı yedek dosyası, geçersiz girişler, sayfayı yenileme, telefon genişliği, iki tema.
+  3. Ne değiştiğini söyle ve onay al.
+
+## Veri yapısı
+
+`yoklama_v1`:
+
+```
+{
+  history:  { "<ders id>": { course, weeks: { "<hafta no>": saat }, attendedBase, limit } },
+  entries:  { "YYYY-MM-DD": { date, week, savedAt, items: { "<ders id>": { sched, attended, status, off } } } },
+  settings: { id, name, start, weeks, track, courses: [ { id, name, slots: [{ day, start, h }], mode, pct, pctWeeks, limit, off, deleted, old }  ] },
+  terms:    [ { history, entries, settings } ]
+}
+```
+
+- Üstteki `history`, `entries` ve `settings` **aktif döneme** aittir. Diğer dönemler `terms` içinde aynı yapıyla durur.
+- `history.weeks`: haftalık tablodan elle girilen devamsızlık saatleri.
+- `history.attendedBase` ve `history.limit`: **eski alanlar, hesapta kullanılmaz.** Silme. `limit` taşınırken ders ayarına kopyalanır.
+- `items.status`: `on` (ders yapıldı) veya `off` (ders yok). `items.off`: `drop`, `present` veya `absent`. Yoksa `drop` sayılır.
+- `settings.start`: 1. haftanın pazartesisi. `settings.track`: günlük takibin başladığı gün.
+- `courses.id` hiç değişmez, kayıtlar buna bağlıdır. Ad değişince sadece `name` değişir.
+- `courses.deleted`: silinen ders. Kayıtları durur, geri alınabilir.
+- `courses.old`: `[{ until, slots }]`, `until` gününden önce geçerli olan eski program. Program dönem ortasında değişmediyse yoktur.
+- `courses.mode`: `pct` (yüzde) veya `hours` (elle saat). `courses.off`: "Ders yok" için hazır gelen şık.
+
+Diğer anahtarlar: `yoklama_cloud`, `yoklama_calmode` (takvim görünümü), `yoklama_v1_eski` (yeni yapıya geçmeden önceki kaydın kopyası), `yoklama_v1_bozuk` (okunamayan kaydın kopyası).
+
+### Eski kayıtlar
+
+`settings` içermeyen kayıt veya yedek eski biçimdir. `applyData()` onu koddaki `LEGACY` programıyla 2026 Güz dönemine çevirir ve diğer dönemlere dokunmaz. Bu yüzden `LEGACY` silinmemeli.
+
+Kaydetme, bulut yedeği ve dosya yedeği `snapshot()` kullanır; yükleme ve geri yükleme `applyData()` kullanır. Yeni alan eklenirse bu ikisi güncellenir. Tamamen boş uygulama buluta yazmaz, yoksa dolu yedeğin üstüne boş kayıt yazılırdı.
+
+## Ayarlar
+
+`applySettings()` aktif dönemden `COURSES`, `TERM_START`, `TRACK_FROM` ve `WEEKS` değerlerini kurar. Bir günün programı `slotsOf(gün)` ve `schedOf(gün)` ile bulunur. Dersler ve dönemler uygulamadaki "Dersler" ve "Dönem" düğmelerinden düzenlenir, koda ders eklenmez.
+
+Gün 05:00'te değişir: gece 05:00'ten önce uygulama hâlâ önceki günü "bugün" sayar (`logicalToday`).
+
+## Hesap nasıl yapılıyor
+
+Hepsi `compute()` içinde, birimi saat.
+
+### 1. Devamsızlık
+
+```
+devamsızlık = haftalık tablodaki sayılar + günlük kayıtlarda (ders saati − girilen saat)
+```
+
+Haftalık tabloda bir hücre değişince, o haftanın günlük kayıtlarından gelen kısım korunur ve sadece fark `history.weeks`'e yazılır.
+
+### 2. Programdaki saat
+
+İlk haftadan bugüne kadar ders programı gün gün toplanır. İlk hafta da dahildir.
+
+- Dönemin son haftasından sonrası sayılmaz. Dönem dışında kalan kayıtlar da hesaba katılmaz, uygulama bunu üstte uyarı olarak gösterir.
+- Bugün ve sonrası, sadece kaydı girilmişse sayılır.
+- Geçmişte işaretlenmemiş günler sayılır, yani o derslere girilmiş kabul edilir.
+- Program dönem ortasında değiştiyse her gün, o tarihte geçerli olan programa göre sayılır. "Tüm dönem" seçilirse geçmişteki işaretlenmemiş günler de yeni programa göre sayılır.
+- Kaydı olan günde programdaki değil kayıttaki ders saati geçerlidir.
+
+### 3. Girilen ders
+
+```
+girilen = programdaki saat − devamsızlık   (0'ın altına inmez)
+```
+
+Ayrı toplanmaz. Ayrı toplanırsa tablodan düzeltme yapıldığında aynı saat iki kez sayılır.
+
+### 4. Hak ve kalan
+
+Her ders için ayrı seçilir:
+
+| Seçenek | Hesap | Örnek (haftada 4 saat) |
+|---|---|---|
+| Yüzdeyle hesapla | haftalık saat × hafta × yüzde, aşağı yuvarlanır | 4 × 12 × %30 = 14,4 → 14 saat |
+| | | 4 × 14 × %30 = 16,8 → 16 saat |
+| | | 4 × 12 × %60 = 28,8 → 28 saat |
+| Saat gir | yazılan sayı | 21 saat |
+
+Yüzde hesabı dersin en son programındaki haftalık saati kullanır. Haftalık saat dönem ortasında değişirse hak da yeni saate göre hesaplanır.
+
+Yeni derste varsayılan %30 ve 12 haftadır. Buradaki hafta sayısı dönemin hafta sayısından bağımsızdır.
+
+```
+kalan = hak − devamsızlık
+```
+
+Kart rengi: kalan ≤ 2 ise kırmızı, kalan ≤ hakkın yarısı ise sarı, diğer durumda yeşil. Kalan eksiye düşerse "AŞILDI" yazar.
+
+### 5. "Ders yok" şıkları
+
+Dersten derse değiştiği için "Ders yok" seçilince üç şık çıkar. Hazır gelen şık ders ayarından belirlenir. Örnek: programda 52 saat, devamsızlık 26, girilen 26 iken işaretlenmemiş 3 saatlik bir gün "Ders yok" yapılıyor:
+
+| Şık | Ne olur | Programdaki | Devamsızlık | Girilen |
+|---|---|---|---|---|
+| Saatten düş | Ders hiç olmamış sayılır | 49 | 26 | 23 |
+| Geldi say | O saatlere girilmiş sayılır | 52 | 26 | 26 |
+| Devamsızlık say | O saatler devamsızlığa yazılır | 52 | 29 | 23 |
+
+Hiçbiri hakkı değiştirmez.
+
+## Kontrol örnekleri
+
+`compute()` değişince şunları doğrula (MATH380, haftada 4 saat, "ders yok" kaydı olmadan):
+
+| Durum | Beklenen girilen |
+|---|---|
+| 9 Aralık 2026, o günün kaydı girilmiş, devamsızlık 25 | 27 |
+| Aynı durum, tablodan devamsızlık 1 artırılmış | 26 |
+| 31 Aralık 2026, devamsızlık 25 (programdaki saat en fazla 14 × 4 = 56) | 31 |
+
+Excel çıktısındaki "Girilen Saat" de `compute()` sonucunu kullanır.

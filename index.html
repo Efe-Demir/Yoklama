@@ -158,6 +158,33 @@ td.ed:hover{background:var(--surface2)}
 .daylist{display:flex;flex-wrap:wrap;gap:8px}
 html,body,button,input,label,summary,td{touch-action:manipulation}
 input,select,textarea{font-size:16px!important}
+.calmode{display:flex;background:var(--surface2);border-radius:11px;padding:3px;gap:3px}
+.calmode button{flex:1;border:0;background:transparent;border-radius:8px;padding:8px;font-weight:800;font-size:13px;color:var(--muted)}
+.calmode button.on{background:var(--surface);color:var(--fg);box-shadow:0 1px 2px rgba(0,0,0,.12)}
+.wkgrid{display:grid;grid-template-columns:40px repeat(var(--days,5),minmax(0,1fr));column-gap:3px}
+.wkd{grid-row:1;text-align:center;font-size:11px;font-weight:800;color:var(--muted);display:flex;flex-direction:column;line-height:1.1;justify-content:center;border-radius:8px;margin-bottom:3px}
+.wkd span{font-family:var(--font-num);font-size:13px;color:var(--fg)}
+.wkd.today{background:var(--accent);color:var(--accent-ink);padding:0;gap:0;border-radius:8px} .wkd.today span{color:var(--accent-ink)}
+.wkt{grid-column:1;font-family:var(--font-num);font-size:10px;color:var(--muted);padding-top:2px}
+.blk{min-width:0;min-height:0;border:0;border-radius:9px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:2px;margin:0 0 3px;text-align:center;line-height:1.1;font-size:11px;overflow:hidden}
+.blk b{font-weight:800;font-size:11px;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.blk small{font-family:var(--font-ui);font-size:10px;font-weight:700;opacity:.9}
+.blk.full{background:var(--ok-bg);color:var(--ok);box-shadow:inset 3px 0 0 var(--ok)}
+.blk.miss{background:var(--crit-bg);color:var(--crit);box-shadow:inset 3px 0 0 var(--crit)}
+.blk.part{background:var(--warn-bg);color:var(--warn);box-shadow:inset 3px 0 0 var(--warn)}
+.blk.future{background:var(--surface2);color:var(--muted)}
+.blk.todo{background:transparent;color:var(--fg);box-shadow:inset 0 0 0 1.5px var(--muted)}
+.blk.off{background:var(--surface2);color:var(--muted);text-decoration:line-through}
+.blk.pre{background:var(--surface2);color:var(--fg)}
+.blk:disabled{cursor:default}
+.lg.future{background:var(--line)}
+.field{display:flex;flex-direction:column;gap:5px;font-size:12px;font-weight:700;color:var(--muted);min-width:0;flex:1}
+.field input,.field select{font:inherit;color:var(--fg);background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:9px 10px;width:100%;min-width:0;box-sizing:border-box;min-height:44px}
+.frow{display:flex;gap:8px;align-items:flex-end}
+.frow .x{border:1px solid var(--line);background:var(--surface);color:var(--crit);border-radius:10px;width:44px;height:44px;flex:none;font-weight:800;font-size:16px}
+button.srow{width:100%;text-align:left}
+.srow .q{display:block;font-weight:500}
+.offbox{display:flex;flex-direction:column;gap:6px;border-top:1px solid var(--line);padding-top:10px}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 
@@ -170,12 +197,13 @@ input,select,textarea{font-size:16px!important}
   <div id="todayBox"></div>
   <div class="section"><div class="label">Dersler · devamsızlık / hak</div><div class="cards" id="cards"></div></div>
   <div class="section"><div class="label">Haftalık devamsızlık (saat)</div><div class="tablewrap" id="table"></div>
-    <div class="foot">Bir hücreye dokunarak o haftanın sayısını değiştirebilirsin. 1. hafta derslere gelmedin, o hafta devamsızlığa sayılmadı. Hak = haftalık saat × 12 × %30, aşağı yuvarlanır.</div></div>
+    <div class="foot">Bir hücreye dokunarak o haftanın sayısını değiştirebilirsin.</div></div>
   <details class="log" id="calBox"><summary><span>Takvim</span><span class="arr">›</span></summary><div class="cal" id="cal"></div></details>
   <details class="log" id="log"><summary><span id="logTitle">Günlük</span><span class="arr">›</span></summary><div class="loglist" id="logList"></div></details>
   <div class="actions">
     <button class="btn primary" id="xlsxBtn" type="button">Excel indir</button>
-    <button class="btn" id="setBtn" type="button">Ders ayarları</button>
+    <button class="btn" id="setBtn" type="button">Dersler</button>
+    <button class="btn" id="termBtn" type="button">Dönem</button>
     <button class="btn" id="bakBtn" type="button">Yedek al</button>
     <label class="btn" for="bakIn">Yedek yükle</label><input id="bakIn" type="file" accept=".json,application/json" hidden>
     <button class="btn" id="cloudBtn" type="button">Bulut yedek</button>
@@ -186,24 +214,77 @@ input,select,textarea{font-size:16px!important}
 </div>
 <div id="sheetHost"></div>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js" integrity="sha512-r22gChDnGvBylk90+2e/ycr3RVrDi8DIOkIGNhJlKfuyQM4tIRAI062MaV8sfjQKYVGjOBaZBOA87z+IhZE9DA==" crossorigin="anonymous"></script>
 <script>
-const COURSES=[{c:'EE303',w:3},{c:'MATH380',w:4},{c:'MECE303',w:4},{c:'IE220',w:3},{c:'FE301',w:3},{c:'MAN313',w:3}];
-COURSES.forEach(x=>x.lim=x.def=Math.floor(x.w*12*0.3+1e-9));
-function syncLims(){COURSES.forEach(x=>{const v=history[x.c]&&history[x.c].limit;x.lim=(typeof v==='number'&&v>=0)?v:x.def})}
-const SCHED={1:[['EE303',3,'09:30–12:20']],2:[['MATH380',1,'10:30–11:20']],3:[['MATH380',3,'09:30–12:20'],['MECE303',2,'12:30–14:20'],['MAN313',3,'14:30–17:20']],4:[['IE220',3,'09:30–12:20'],['FE301',3,'14:30–17:20']],5:[['MECE303',2,'11:30–13:20']]};
-const TERM_START=new Date(2026,8,14); // 1. hafta pazartesi
-const TRACK_FROM='2026-10-14';
-const WEEKS=14;
+// 2026 güz programı: sadece ayarsız eski kayıtları yeni yapıya taşırken kullanılır
+const LEGACY_ID='2026-guz';
+const LEGACY={id:LEGACY_ID,name:'2026 Güz',start:'2026-09-14',weeks:14,track:'2026-10-14',courses:[
+  ['EE303',[[1,'09:30',3]]],['MATH380',[[2,'10:30',1],[3,'09:30',3]]],['MECE303',[[3,'12:30',2],[5,'11:30',2]]],
+  ['IE220',[[4,'09:30',3]]],['FE301',[[4,'14:30',3]]],['MAN313',[[3,'14:30',3]]]]};
+function legacySettings(hist){return {...LEGACY,courses:LEGACY.courses.map(([id,sl])=>{const v=((hist||{})[id]||{}).limit,own=typeof v==='number'&&v>=0;
+  return {id,name:id,slots:sl.map(([day,start,h])=>({day,start,h})),mode:own?'hours':'pct',pct:30,pctWeeks:12,limit:own?v:null,off:'drop'}})}}
+// Aşağıdakiler aktif dönemin ayarlarından applySettings() ile kurulur
+let COURSES=[],TERM_START=null,TRACK_FROM='',WEEKS=14;
+const pctLimit=(w,weeks,pct)=>Math.floor(w*weeks*pct/100+1e-9);
+const toMin=s=>{const [h,m]=s.split(':').map(Number);return h*60+m};
+const fromMin=m=>pad(Math.floor(m/60)%24)+':'+pad(m%60);
+const slotLbl=s=>s.start+'–'+fromMin(toMin(s.start)+s.h*60-10);
+function applySettings(){
+  TERM_START=fromKey(settings.start);WEEKS=settings.weeks;TRACK_FROM=settings.track||settings.start;
+  COURSES=settings.courses.filter(x=>!x.deleted).map(x=>{const w=x.slots.reduce((a,s)=>a+s.h,0);
+    return {c:x.id,n:x.name,w,off:x.off||'drop',lim:x.mode==='hours'?x.limit:pctLimit(w,x.pctWeeks,x.pct)}})}
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,m=>'&#'+m.charCodeAt(0)+';');
+const nameOf=id=>{const x=settings.courses.find(y=>y.id===id);return x?x.name:id};
+const inTerm=d=>d>=TERM_START&&weekOf(d)<=WEEKS;
+// Program dönem içinde değiştiyse old: [{until, slots}] içinde, until gününden önce geçerli olan saatler durur
+const slotsOn=(x,k)=>((x.old||[]).find(o=>k<o.until)||x).slots;
+const slotsOf=d=>!inTerm(d)?[]:settings.courses.filter(x=>!x.deleted).flatMap(x=>slotsOn(x,keyOf(d)).filter(s=>s.day===d.getDay())
+  .map(s=>({c:x.id,h:s.h,m:toMin(s.start),t:slotLbl(s)}))).sort((a,b)=>a.m-b.m);
+function schedOf(d){const L=[];for(const {c,h,t} of slotsOf(d)){const o=L.find(y=>y[0]===c);if(o){o[1]+=h;o[2]+=', '+t}else L.push([c,h,t])}return L}
+// O günün dersleri: program + programdan çıkmış ama kaydı olanlar. Kayıt varsa kayıttaki saat geçerli
+function dayList(d,e){const it=(e&&e.items)||{};const L=schedOf(d).map(([c,h,t])=>[c,it[c]?(+it[c].sched||h):h,t]);
+  for(const c in it)if(!L.some(x=>x[0]===c)&&COURSES.some(x=>x.c===c))L.push([c,+it[c].sched||0,'']);return L}
+// Kaydın hesaba giren hali: s = sayılan ders saati, a = girilen saat
+const OFF={drop:'Saatten düş',present:'Geldi say',absent:'Devamsızlık say'};
+function calc(it){const s=+it.sched||0;if(it.status==='off')return it.off==='present'?{s,a:s}:it.off==='absent'?{s,a:0}:{s:0,a:0};return {s,a:Math.min(s,+it.attended||0)}}
 const DAYS=['Pazar','Pazartesi','Salı','Çarşamba','Perşembe','Cuma','Cumartesi'];
 const MONTHS=['Oca','Şub','Mar','Nis','May','Haz','Tem','Ağu','Eyl','Eki','Kas','Ara'];
 
-let db, downloads=true, entries={}, history={}, openCard=null, dbState='wait';
+let db, downloads=true, entries={}, history={}, settings=null, terms=[], openCard=null, dbState='wait';
 
-const LS_KEY='yoklama_v1';const SEED={"history":{"EE303":{"course":"EE303","weeks":{},"attendedBase":12},"MATH380":{"course":"MATH380","weeks":{"2":4,"3":2,"4":1},"attendedBase":6},"MECE303":{"course":"MECE303","weeks":{"4":2},"attendedBase":10},"IE220":{"course":"IE220","weeks":{"2":1,"3":1,"4":1},"attendedBase":6},"FE301":{"course":"FE301","weeks":{},"attendedBase":9}},"entries":{"2026-10-14":{"date":"2026-10-14","week":5,"items":{"MATH380":{"attended":2,"sched":3,"status":"on"},"MECE303":{"attended":0,"sched":2,"status":"on"}}}}};
-function persist(){try{localStorage.setItem(LS_KEY,JSON.stringify({history,entries}))}catch(e){toast('Kaydedilemedi: tarayıcı depolaması kapalı')}scheduleCloud()}
-function loadStore(){let o=null;try{o=JSON.parse(localStorage.getItem(LS_KEY)||'null')}catch(e){}if(!o){o=JSON.parse(JSON.stringify(SEED));try{localStorage.setItem(LS_KEY,JSON.stringify(o))}catch(e){}}history=o.history||{};entries=o.entries||{};dbState='ok';
-  if(!history.MAN313){history.MAN313={course:'MAN313',weeks:{'4':3},attendedBase:6};try{localStorage.setItem(LS_KEY,JSON.stringify({history,entries}))}catch(e){}}}
+const LS_KEY='yoklama_v1';const OLD_KEY='yoklama_v1_eski';
+const snapshot=()=>({history,entries,settings,terms});
+const saveLocal=()=>localStorage.setItem(LS_KEY,JSON.stringify(snapshot()));
+const mondayKey=d=>keyOf(mondayOf(d));
+const newId=p=>p+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const emptyTerm=()=>({id:newId('t'),name:'Yeni dönem',start:mondayKey(new Date()),weeks:14,track:mondayKey(new Date()),courses:[]});
+const hasData=()=>!!(settings&&(settings.courses.length||Object.keys(entries).length||Object.keys(history).length));
+function persist(){try{saveLocal()}catch(e){toast('Kaydedilemedi: tarayıcı depolaması kapalı')}scheduleCloud()}
+// Bozuk veya zararlı yedek içeri girmesin: yüklemeden önce biçimi kontrol edilir
+const isDay=v=>typeof v==='string'&&/^\d{4}-\d\d-\d\d$/.test(v);
+const isObj=v=>!!v&&typeof v==='object'&&!Array.isArray(v);
+const isNum=(v,a,b,int)=>typeof v==='number'&&okNum(v,a,b,int);
+const okSlot=s=>isNum(s.day,0,6)&&isNum(s.h,1,12)&&/^([01]\d|2[0-3]):[0-5]\d$/.test(s.start);
+const okCourse=x=>typeof x.id==='string'&&typeof x.name==='string'&&Array.isArray(x.slots)&&x.slots.every(okSlot)&&isNum(x.pct,0,100,false)&&isNum(x.pctWeeks,1,30)&&(x.mode!=='hours'||isNum(x.limit,0,999))&&(!x.old||Array.isArray(x.old)&&x.old.every(o=>isDay(o.until)&&Array.isArray(o.slots)&&o.slots.every(okSlot)));
+const okSettings=s=>isObj(s)&&typeof s.id==='string'&&typeof s.name==='string'&&isDay(s.start)&&isDay(s.track)&&isNum(s.weeks,1,30)&&Array.isArray(s.courses)&&s.courses.every(okCourse);
+const okRecords=o=>isObj(o)&&isObj(o.history)&&isObj(o.entries)&&Object.values(o.history).every(isObj)&&Object.entries(o.entries).every(([k,e])=>isDay(k)&&isObj(e)&&Object.values(e.items||{}).every(isObj));
+const okData=o=>okRecords(o)&&(!o.settings||okSettings(o.settings))&&(o.terms||[]).every(t=>okRecords(t)&&okSettings(t.settings));
+// Kayıt veya yedek yükler. Ayarsız eski biçim 2026 güz dönemi sayılır, diğer dönemlere dokunulmaz
+function applyData(o){
+  if(!okData(o))throw new Error('dosya bozuk');
+  if(o.settings){history=o.history;entries=o.entries;settings=o.settings;terms=o.terms||[]}
+  else{if(!settings||settings.id!==LEGACY_ID){if(hasData())terms.push({history,entries,settings});
+      const i=terms.findIndex(t=>t.settings.id===LEGACY_ID);settings=i>=0?terms.splice(i,1)[0].settings:legacySettings(o.history)}
+    history=o.history;entries=o.entries}
+  resetView();applySettings()}
+function resetView(){calWeek=null;calMonth=null;openCard=null}
+function loadStore(){let raw=null,o=null;try{raw=localStorage.getItem(LS_KEY);o=JSON.parse(raw||'null')}catch(e){}
+  dbState='ok';
+  if(raw&&(!o||!o.settings))try{if(!localStorage.getItem(OLD_KEY))localStorage.setItem(OLD_KEY,raw)}catch(e){}
+  if(!o){settings=emptyTerm();applySettings();return}
+  const old=!o.settings;try{applyData({...o,history:o.history||{},entries:o.entries||{}})}
+  catch(e){try{localStorage.setItem('yoklama_v1_bozuk',raw)}catch(_){}settings=emptyTerm();applySettings();toast('Kayıt okunamadı, bir kopyası saklandı');return}
+  if(old)try{saveLocal()}catch(e){}}
 db={collection:name=>({doc:id=>({
   set:async data=>{(name==='entries'?entries:history)[id]=data;persist();render()},
   update:async data=>{const t=name==='entries'?entries:history;t[id]={...(t[id]||{}),...data};persist();render()},
@@ -226,8 +307,9 @@ let cloudTimer=null,cloudErr='';
 function scheduleCloud(){const c=cloudCfg();if(!c||!c.token)return;clearTimeout(cloudTimer);cloudTimer=setTimeout(()=>cloudBackup(false),1500)}
 async function cloudBackup(manual){
   const c=cloudCfg();if(!c||!c.token){if(manual)toast('Önce bulut ayarlarını gir');return false}
+  if(!hasData()&&!terms.length){if(manual)toast('Kayıt boş, yedeklenmedi. Önce yedeği geri yükle');return false}
   try{const now=new Date();const day=keyOf(now);const stamp=day+' '+pad(now.getHours())+':'+pad(now.getMinutes());
-    const content=b64e(JSON.stringify({history,entries,savedAt:now.toISOString()},null,1));
+    const content=b64e(JSON.stringify({...snapshot(),savedAt:now.toISOString()},null,1));
     await putFile(c,'data.json',content,'Yoklama yedek '+stamp);
     await putFile(c,'yedek/'+day+'.json',content,'Günlük yedek '+stamp);
     if(c.prunedDay!==day){try{await pruneSnaps(c);c.prunedDay=day}catch(_){}}
@@ -237,7 +319,7 @@ async function cloudRestore(path){
   const c=cloudCfg();if(!c||!c.token){toast('Önce bulut ayarlarını gir');return}
   try{const g=await gh(c,'GET',null,path);if(!g.ok)throw new Error(g.status===404?'yedek yok':'HTTP '+g.status);
     const o=JSON.parse(b64d((await g.json()).content));if(!o.history||!o.entries)throw new Error('dosya bozuk');
-    history=o.history;entries=o.entries;try{localStorage.setItem(LS_KEY,JSON.stringify({history,entries}))}catch(e){}
+    applyData(o);try{saveLocal()}catch(e){}
     render();toast('Buluttan geri yüklendi');closeSheet()}catch(e){toast('Geri yüklenemedi: '+e.message)}}
 function renderCloud(){const el=document.getElementById('cloudLbl');if(!el)return;const c=cloudCfg();
   if(!c||!c.token){el.textContent='Bulut yedek: kapalı. Telefon silinirse kayıtlar gider.';return}
@@ -263,50 +345,56 @@ const $=id=>document.getElementById(id);
 const pad=n=>String(n).padStart(2,'0');
 const keyOf=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
 const fromKey=k=>{const [y,m,d]=k.split('-').map(Number);return new Date(y,m-1,d)};
-const weekOf=d=>Math.floor((new Date(d.getFullYear(),d.getMonth(),d.getDate())-TERM_START)/(7*864e5))+1;
+const weekOf=d=>Math.floor(Math.round((new Date(d.getFullYear(),d.getMonth(),d.getDate())-TERM_START)/864e5)/7)+1;
 const nice=d=>d.getDate()+' '+MONTHS[d.getMonth()]+' '+DAYS[d.getDay()];
 function logicalToday(){const n=new Date();if(n.getHours()<5)n.setDate(n.getDate()-1);return new Date(n.getFullYear(),n.getMonth(),n.getDate())}
 
 function compute(){
-  const abs={},att={};
-  COURSES.forEach(({c})=>{abs[c]={};const h=history[c]||{};const w=h.weeks||{};for(const k in w)abs[c][k]=(abs[c][k]||0)+Number(w[k]||0);att[c]=Number(h.attendedBase||0)});
-  for(const k in entries){const e=entries[k];const wk=weekOf(fromKey(k));for(const c in (e.items||{})){if(!abs[c])continue;const it=e.items[c];if(it.status==='off')continue;const a=Number(it.attended||0),s=Number(it.sched||0);abs[c][wk]=(abs[c][wk]||0)+Math.max(0,s-a);att[c]+=a}}
-  const tot={};COURSES.forEach(({c})=>tot[c]=Object.values(abs[c]).reduce((x,y)=>x+y,0));
-  return {abs,att,tot};
+  const abs={},att={},tot={},sch={};let out=0;const tk=keyOf(logicalToday());
+  COURSES.forEach(({c})=>{abs[c]={};sch[c]=0;const w=(history[c]||{}).weeks||{};for(const k in w){if(+k>=1&&+k<=WEEKS)abs[c][k]=Number(w[k]||0);else if(+w[k])out++}});
+  for(const k in entries){const d=fromKey(k);if(!inTerm(d)){out++;continue}
+    const wk=weekOf(d),items=entries[k].items||{};for(const c in items){if(!abs[c])continue;const {s,a}=calc(items[c]);abs[c][wk]=(abs[c][wk]||0)+s-a}}
+  // Programdaki saat: geçmiş günlerin hepsi, bugün ve sonrası sadece kaydı varsa
+  for(const d=new Date(TERM_START);inTerm(d);d.setDate(d.getDate()+1)){const k=keyOf(d),e=entries[k];if(k>=tk&&!e)continue;
+    for(const [c,h] of dayList(d,e)){const it=e&&e.items&&e.items[c];sch[c]+=it?calc(it).s:h}}
+  COURSES.forEach(({c})=>{tot[c]=Object.values(abs[c]).reduce((x,y)=>x+y,0);att[c]=Math.max(0,sch[c]-tot[c])});
+  return {abs,att,tot,sch,out};
 }
 const level=(left,lim)=>left<=2?'crit':left<=lim/2?'warn':'ok';
 
 function render(){
-  syncLims();
-  const t=logicalToday(),wk=weekOf(t);
-  $('todayLbl').textContent=nice(t);
-  $('weekLbl').textContent=wk>=1&&wk<=WEEKS?wk+'. hafta':'dönem dışı';
-  const n=$('notice');
-  if(dbState==='none'){n.hidden=false;n.textContent='Kayıtlara ulaşılamadı. Sayfayı Claude içinde, giriş yapmış olarak aç; şu an kaydetme kapalı.'}else n.hidden=true;
-  const {abs,att,tot}=compute();
+  applySettings();
+  const t=logicalToday(),wk=weekOf(t),live=inTerm(t);
+  $('todayLbl').textContent=nice(t)+' · '+settings.name;
+  $('weekLbl').textContent=live?wk+'. hafta':wk<1?'dönem başlamadı':'dönem bitti';
+  const {abs,att,tot,out}=compute();
+  const n=$('notice');n.hidden=!out;
+  if(out)n.textContent=`${out} kayıt dönem haftalarının dışında kalıyor ve hesaba katılmıyor. Dönem daha uzunsa hafta sayısını "Dönem" ayarından artır.`;
   // bugün
-  const tk=keyOf(t),todays=SCHED[t.getDay()]||[];
-  const pend=[];for(let d=fromKey(TRACK_FROM);d<t;d.setDate(d.getDate()+1)){const k=keyOf(d);if((SCHED[d.getDay()]||[]).length&&!entries[k])pend.push(new Date(d))}
+  const tk=keyOf(t),todays=schedOf(t);
+  const pend=[];for(let d=fromKey(TRACK_FROM);d<t;d.setDate(d.getDate()+1)){const k=keyOf(d);if(schedOf(d).length&&!entries[k])pend.push(new Date(d))}
   let h='';
-  if(todays.length&&!entries[tk]&&tk>=TRACK_FROM){h=`<div class="today"><div class="row"><div><h2>Bugünün yoklaması</h2><p>${todays.map(x=>x[0]+' · '+x[1]+' saat').join('  ·  ')}</p></div><button class="go" data-open="${tk}" type="button">İşaretle</button></div>`}
-  else{h=`<div class="today done"><div class="row"><div><h2>${todays.length?(entries[tk]?'Bugün işaretlendi':'Bugün takip dışı'):'Bugün ders yok'}</h2><p>${entries[tk]?'Değiştirmek için dokun.':'Başka bir günü işaretleyebilirsin.'}</p></div><button class="go" data-open="${tk}" type="button">${entries[tk]?'Düzenle':'Gün seç'}</button></div>`}
+  if(!COURSES.length){h=`<div class="today"><div class="row"><div><h2>Ders ekle</h2><p>Önce dönemi ayarla, sonra derslerini ekle. Yedeğin varsa "Bulut yedek" ile geri yükle.</p></div><button class="go" data-act="term" type="button">Başla</button></div>`}
+  else if(todays.length&&!entries[tk]&&tk>=TRACK_FROM){h=`<div class="today"><div class="row"><div><h2>Bugünün yoklaması</h2><p>${todays.map(x=>esc(nameOf(x[0]))+' · '+x[1]+' saat').join('  ·  ')}</p></div><button class="go" data-open="${tk}" type="button">İşaretle</button></div>`}
+  else{const ok=live?tk:keyOf(wk<1?TERM_START:termEnd());
+    h=`<div class="today done"><div class="row"><div><h2>${!live?(wk<1?'Dönem başlamadı':'Dönem bitti'):todays.length?(entries[tk]?'Bugün işaretlendi':'Bugün takip dışı'):'Bugün ders yok'}</h2><p>${entries[tk]&&live?'Değiştirmek için dokun.':'Başka bir günü işaretleyebilirsin.'}</p></div><button class="go" data-open="${ok}" type="button">${entries[tk]&&live?'Düzenle':'Gün seç'}</button></div>`}
   if(pend.length)h+=`<div><p style="margin:0 0 6px">İşaretlenmemiş günler</p><div class="pending">${pend.map(d=>`<button type="button" data-open="${keyOf(d)}">${d.getDate()} ${MONTHS[d.getMonth()]} ${DAYS[d.getDay()].slice(0,3)}</button>`).join('')}</div></div>`;
   $('todayBox').innerHTML=h+'</div>';
   // kartlar
   const curWk=Math.min(Math.max(wk,1),WEEKS);
-  $('cards').innerHTML=COURSES.map(({c,lim,w})=>{
-    const used=tot[c],left=lim-used,lv=level(left,lim),pct=Math.min(100,used/lim*100);
+  $('cards').innerHTML=COURSES.map(({c,n,lim,w})=>{
+    const used=tot[c],left=lim-used,lv=level(left,lim),pct=lim>0?Math.min(100,used/lim*100):used>0?100:0;
     let det='';
     if(openCard===c){const mx=Math.max(w,1);let rows='';for(let i=1;i<=curWk;i++){const v=abs[c][i]||0;rows+=`<div class="wk${i===wk?' cur':''}"><span>${i}. hafta</span><div class="t"><i style="width:${Math.min(100,v/mx*100)}%"></i></div><span class="v">${v||'–'}</span></div>`}
       det=`<div class="detail"><div class="meta"><span>Haftalık ders</span><b>${w} saat</b></div>${rows}</div>`}
-    return `<button class="card${openCard===c?' open':''}" data-card="${c}" type="button" aria-expanded="${openCard===c}">
-      <div class="head"><span class="code">${c}</span><span class="chip ${lv}">${left<0?'AŞILDI':left+' saat kaldı'}</span></div>
+    return `<button class="card${openCard===c?' open':''}" data-card="${esc(c)}" type="button" aria-expanded="${openCard===c}">
+      <div class="head"><span class="code">${esc(n)}</span><span class="chip ${lv}">${left<0?'AŞILDI':left+' saat kaldı'}</span></div>
       <div class="big"><b>${used}</b><span>/ ${lim} saat</span></div>
       <div class="bar"><i class="${lv}" style="width:${pct}%"></i></div>
       <div class="meta"><span>Girilen ders</span><b>${att[c]} saat</b></div>${det}</button>`}).join('');
   // tablo
-  let tb='<table><thead><tr><th>Hafta</th>'+COURSES.map(x=>`<th>${x.c}</th>`).join('')+'<th>Toplam</th></tr></thead><tbody>';
-  for(let i=1;i<=curWk;i++){let s=0;tb+=`<tr class="${i===wk?'cur':''}"><td>${i}. hafta</td>`+COURSES.map(({c})=>{const v=abs[c][i]||0;s+=v;return `<td class="ed ${v?'':'zero'}" data-wk="${c}|${i}">${v||'·'}</td>`}).join('')+`<td class="sum">${s||'·'}</td></tr>`}
+  let tb='<table><thead><tr><th>Hafta</th>'+COURSES.map(x=>`<th>${esc(x.n)}</th>`).join('')+'<th>Toplam</th></tr></thead><tbody>';
+  for(let i=1;i<=curWk;i++){let s=0;tb+=`<tr class="${i===wk?'cur':''}"><td>${i}. hafta</td>`+COURSES.map(({c})=>{const v=abs[c][i]||0;s+=v;return `<td class="ed ${v?'':'zero'}" data-wk="${esc(c)}|${i}">${v||'·'}</td>`}).join('')+`<td class="sum">${s||'·'}</td></tr>`}
   const all=COURSES.reduce((a,{c})=>a+tot[c],0);
   tb+='<tr class="tot"><td>Toplam</td>'+COURSES.map(({c})=>`<td>${tot[c]}</td>`).join('')+`<td>${all}</td></tr>`;
   tb+='<tr class="lim"><td>Hak</td>'+COURSES.map(({lim})=>`<td>${lim}</td>`).join('')+'<td></td></tr></tbody></table>';
@@ -316,57 +404,88 @@ function render(){
   const keys=Object.keys(entries).sort().reverse();
   $('logTitle').textContent=`Günlük · ${keys.length} kayıt`;
   $('logList').innerHTML=(keys.length?keys.map(k=>{const e=entries[k],d=fromKey(k);
-    const tags=Object.entries(e.items||{}).map(([c,it])=>{if(it.status==='off')return `<span class="tag">${c} ders yok</span>`;const a=+it.attended||0,s=+it.sched||0;const cl=a===0?'miss':a<s?'part':'full';return `<span class="tag ${cl}">${c} ${a}/${s}</span>`}).join('');
-    return `<button class="logrow" type="button" data-open="${k}"><div class="d">${nice(d)}<span>${weekOf(d)}. hafta</span></div><div class="tags">${tags}</div></button>`}).join(''):'<div class="empty">Henüz günlük kayıt yok. Akşam yoklamasını işaretlediğinde burada görünür.</div>')
-    +'<div class="empty">1–5. hafta (13 Ekim’e kadar) haftalık toplam olarak girildi, günlük detayı yok.</div>';
+    const tags=Object.entries(e.items||{}).map(([c,it])=>{const nm=esc(nameOf(c));if(it.status==='off')return `<span class="tag${it.off==='absent'?' miss':it.off==='present'?' full':''}">${nm} ders yok${it.off==='absent'?' · devamsız':it.off==='present'?' · geldi':''}</span>`;const a=+it.attended||0,s=+it.sched||0;const cl=a===0?'miss':a<s?'part':'full';return `<span class="tag ${cl}">${nm} ${a}/${s}</span>`}).join('');
+    return `<button class="logrow" type="button" data-open="${esc(k)}"><div class="d">${nice(d)}<span>${weekOf(d)}. hafta</span></div><div class="tags">${tags}</div></button>`}).join(''):'<div class="empty">Henüz günlük kayıt yok. Akşam yoklamasını işaretlediğinde burada görünür.</div>')
+    +(TRACK_FROM>settings.start?`<div class="empty">${nice(fromKey(TRACK_FROM))} öncesi haftalık toplam olarak girildi, günlük detayı yok.</div>`:'');
   $('xlsxBtn').hidden=!downloads;
 }
 
 // yoklama paneli
 let sheetKey=null,draft={},confirmDel=false;
-function openSheet(k){sheetKey=k;confirmDel=false;const d=fromKey(k),e=entries[k];draft={};(SCHED[d.getDay()]||[]).forEach(([c,h])=>{const it=e&&e.items&&e.items[c];draft[c]=it?{...it}:{status:'on',sched:h,attended:h}});drawSheet()}
+function openSheet(k){sheetKey=k;confirmDel=false;const d=fromKey(k),e=entries[k];draft={};for(const c in (e&&e.items)||{})draft[c]={...e.items[c]};
+  dayList(d,e).forEach(([c,h])=>{if(!draft[c])draft[c]={status:'on',sched:h,attended:h}});drawSheet()}
+const termEnd=()=>{const d=new Date(TERM_START);d.setDate(d.getDate()+WEEKS*7-1);return d};
+const calToday=()=>{const t=logicalToday(),z=termEnd();return t<TERM_START?new Date(TERM_START):t>z?z:t};
 
 const MONTHS_FULL=['Ocak','Şubat','Mart','Nisan','Mayıs','Haziran','Temmuz','Ağustos','Eylül','Ekim','Kasım','Aralık'];
 let calMonth=null;
-function dayStatus(k,d){const sch=SCHED[d.getDay()]||[];if(!sch.length)return '';const e=entries[k];
+function dayStatus(k,d){const e=entries[k];if(!dayList(d,e).length)return '';
   if(!e)return (k>=TRACK_FROM&&k<=keyOf(logicalToday()))?'todo':'';
-  let s=0,a=0,on=0;for(const c in (e.items||{})){const it=e.items[c];if(it.status==='off')continue;on++;s+=+it.sched||0;a+=+it.attended||0}
-  if(!on)return 'off';return a>=s?'full':a===0?'miss':'part'}
-function renderCal(){const t=logicalToday(),tk=keyOf(t);if(!calMonth)calMonth=new Date(t.getFullYear(),t.getMonth(),1);
+  let s=0,a=0;for(const [c] of dayList(d,e)){const it=e.items&&e.items[c];if(it){const r=calc(it);s+=r.s;a+=r.a}}
+  if(!s)return 'off';return a>=s?'full':a===0?'miss':'part'}
+let calMode=(()=>{try{return localStorage.getItem('yoklama_calmode')||'week'}catch(e){return 'week'}})();
+let calWeek=null;
+function mondayOf(d){const x=new Date(d.getFullYear(),d.getMonth(),d.getDate());x.setDate(x.getDate()-((x.getDay()+6)%7));return x}
+function courseStatus(k,c,h){const e=entries[k];const it=e&&e.items&&e.items[c];const tk=keyOf(logicalToday());
+  if(it){const r=calc(it);if(!r.s)return 'off';return r.a>=r.s?'full':r.a===0?'miss':'part'}
+  if(k>tk)return 'future';if(k<TRACK_FROM)return 'pre';return 'todo'}
+const ST_TXT={full:'Girdim',part:'Kısmen',miss:'Girmedim',todo:'İşaretle',future:'',off:'Ders yok',pre:'Haftalık'};
+function renderCal(){
+  const mode=`<div class="calmode" role="tablist"><button type="button" class="${calMode==='week'?'on':''}" data-calmode="week">Haftalık</button><button type="button" class="${calMode==='month'?'on':''}" data-calmode="month">Aylık</button></div>`;
+  if(calMode==='week')renderWeekCal(mode);else renderMonthCal(mode)}
+function renderWeekCal(mode){const tk=keyOf(logicalToday());if(!calWeek)calWeek=mondayOf(calToday());
+  const all=settings.courses.filter(x=>!x.deleted).flatMap(x=>[x,...(x.old||[])]).flatMap(o=>o.slots);
+  const nd=all.some(s=>s.day===0)?7:all.some(s=>s.day===6)?6:5;
+  const days=Array.from({length:nd},(_,i)=>{const d=new Date(calWeek);d.setDate(d.getDate()+i);return d});
+  const last=days[nd-1],wk=weekOf(calWeek);
+  const range=calWeek.getMonth()===last.getMonth()?`${calWeek.getDate()}–${last.getDate()} ${MONTHS[last.getMonth()]}`:`${calWeek.getDate()} ${MONTHS[calWeek.getMonth()]} – ${last.getDate()} ${MONTHS[last.getMonth()]}`;
+  // 10 dakikalık satırlar; saat etiketleri en erken dersten başlar
+  const m0=all.length?Math.min(...all.map(s=>toMin(s.start))):570,m1=all.length?Math.max(...all.map(s=>toMin(s.start)+s.h*60)):1050;
+  let g=`<div class="wkgrid" style="--days:${nd};grid-template-rows:37px repeat(${Math.ceil((m1-m0)/10)},8px)"><div style="grid-row:1;grid-column:1"></div>`+days.map((d,ci)=>`<div class="wkd${keyOf(d)===tk?' today':''}" style="grid-column:${ci+2}">${['Pzt','Sal','Çar','Per','Cum','Cmt','Paz'][ci]}<span>${d.getDate()}</span></div>`).join('');
+  for(let m=m0;m<m1;m+=60)g+=`<div class="wkt" style="grid-row:${(m-m0)/10+2}/span 3">${fromMin(m)}</div>`;
+  days.forEach((d,ci)=>{const k=keyOf(d),L=slotsOf(d);L.forEach((s,i)=>{const {c,h,m}=s,st=courseStatus(k,c,h);
+    const clash=L.filter(o=>o!==s&&o.m<m+h*60&&m<o.m+o.h*60),side=clash.length?(clash.some(o=>L.indexOf(o)<i)?'margin-left:50%;':'margin-right:50%;'):'';
+    const it=entries[k]&&entries[k].items&&entries[k].items[c];const sub=it?(it.status==='off'?'Ders yok':`${+it.attended||0}/${+it.sched||h}`):ST_TXT[st];
+    g+=`<button type="button" class="blk ${st}" style="${side}grid-column:${ci+2};grid-row:${Math.round((m-m0)/10)+2}/span ${h*6}" data-open="${k}"${st==='future'?' disabled':''} aria-label="${esc(nameOf(c))} ${nice(d)} ${sub||'henüz gelmedi'}"><b>${esc(nameOf(c).replace(/(\d+)/,' $1'))}</b>${sub?`<small>${sub}</small>`:''}</button>`})});
+  g+='</div>';
+  $('cal').innerHTML=mode+`<div class="calnav"><button type="button" data-calw="-1" aria-label="Önceki hafta">‹</button><b>${wk>=1&&wk<=WEEKS?wk+'. hafta · ':''}${range}</b><button type="button" data-calw="1" aria-label="Sonraki hafta">›</button></div>`+g+
+   '<div class="legend"><span><i class="lg full"></i>Girdim</span><span><i class="lg part"></i>Kısmen</span><span><i class="lg miss"></i>Girmedim</span><span><i class="lg todo"></i>İşaretlenmedi</span><span><i class="lg future"></i>Henüz gelmedi</span></div>'}
+function renderMonthCal(mode){const t=logicalToday(),tk=keyOf(t);if(!calMonth){const x=calToday();calMonth=new Date(x.getFullYear(),x.getMonth(),1)}
   const y=calMonth.getFullYear(),m=calMonth.getMonth(),off=(new Date(y,m,1).getDay()+6)%7,n=new Date(y,m+1,0).getDate();
   let h=`<div class="calnav"><button type="button" data-cal="-1" aria-label="Önceki ay">‹</button><b>${MONTHS_FULL[m]} ${y}</b><button type="button" data-cal="1" aria-label="Sonraki ay">›</button></div><div class="calgrid">`+['Pzt','Sal','Çar','Per','Cum','Cmt','Paz'].map(x=>`<div class="dow">${x}</div>`).join('');
   for(let i=0;i<off;i++)h+='<div></div>';
-  for(let dd=1;dd<=n;dd++){const d=new Date(y,m,dd),k=keyOf(d),has=(SCHED[d.getDay()]||[]).length>0,st=dayStatus(k,d),dis=!has||k>tk||d<TERM_START;
+  for(let dd=1;dd<=n;dd++){const d=new Date(y,m,dd),k=keyOf(d),has=dayList(d,entries[k]).length>0,st=dayStatus(k,d),dis=!has||k>tk;
     h+=`<button type="button" class="cd${has?' has':''} ${st}${k===tk?' today':''}" data-open="${k}"${dis?' disabled':''} aria-label="${nice(d)}">${dd}<i></i></button>`}
   h+='</div><div class="legend"><span><i class="lg full"></i>Girdim</span><span><i class="lg part"></i>Kısmen</span><span><i class="lg miss"></i>Girmedim</span><span><i class="lg todo"></i>İşaretlenmedi</span><span><i class="lg off"></i>Ders yok</span></div>';
-  $('cal').innerHTML=h}
+  $('cal').innerHTML=mode+h}
 let wEdit=null;
-function weekDays(w){const out=[];const mon=new Date(TERM_START);mon.setDate(mon.getDate()+(w-1)*7);for(let i=0;i<5;i++){const d=new Date(mon);d.setDate(mon.getDate()+i);out.push(d)}return out}
-function openWeek(c,w){const course=COURSES.find(x=>x.c===c);let daily=0;
-  for(const k in entries){if(weekOf(fromKey(k))!==w)continue;const it=(entries[k].items||{})[c];if(it&&it.status!=='off')daily+=Math.max(0,(+it.sched||0)-(+it.attended||0))}
-  const hist=Number(((history[c]||{}).weeks||{})[w]||0);wEdit={c,w,daily,val:hist+daily,max:course.w};drawWeek()}
+function weekDays(w){const out=[];for(let i=0;i<7;i++){const d=new Date(TERM_START);d.setDate(d.getDate()+(w-1)*7+i);out.push(d)}return out}
+function openWeek(c,w){let daily=0;const hours=weekDays(w).flatMap(slotsOf).filter(s=>s.c===c).reduce((a,s)=>a+s.h,0);
+  for(const k in entries){if(weekOf(fromKey(k))!==w)continue;const it=(entries[k].items||{})[c];if(it){const r=calc(it);daily+=r.s-r.a}}
+  const hist=Number(((history[c]||{}).weeks||{})[w]||0);wEdit={c,w,daily,hours,val:hist+daily,max:Math.max(hours,hist+daily)};drawWeek()}
 function drawWeek(){const {c,w,daily,val}=wEdit;const tk=keyOf(logicalToday());
-  const days=weekDays(w).filter(d=>(SCHED[d.getDay()]||[]).some(x=>x[0]===c)&&keyOf(d)<=tk);
+  const days=weekDays(w).filter(d=>dayList(d,entries[keyOf(d)]).some(x=>x[0]===c)&&keyOf(d)<=tk);
   $('sheetHost').innerHTML=`<div class="sheet-bg" data-close="1"><div class="sheet" role="dialog" aria-label="Haftalık devamsızlık">
-   <h3>${c} · ${w}. hafta</h3>
-   <div class="q">Bu haftaki toplam devamsızlık (saat). Haftalık ders ${wEdit.max} saat.${daily?` Günlük kayıtlardan ${daily} saat geliyor, daha aşağı indirmek için günü aç.`:''}</div>
+   <h3>${esc(nameOf(c))} · ${w}. hafta</h3>
+   <div class="q">Bu haftaki toplam devamsızlık (saat). O hafta programda ${wEdit.hours} saat var.${daily?` Günlük kayıtlardan ${daily} saat geliyor, daha aşağı indirmek için günü aç.`:''}</div>
    <div class="stepper"><button type="button" data-wstep="-1" aria-label="Azalt">−</button><b id="wval">${val}</b><button type="button" data-wstep="1" aria-label="Arttır">+</button></div>
    ${days.length?`<div class="label">Bu haftanın günleri</div><div class="daylist">${days.map(d=>`<button class="btn" type="button" data-open="${keyOf(d)}">${nice(d)}</button>`).join('')}</div>`:''}
    <div class="btns"><button class="btn" type="button" data-close="1">Vazgeç</button><button class="btn primary" type="button" data-wsave="1">Kaydet</button></div></div></div>`}
-async function saveWeek(){const {c,w,daily,val}=wEdit;const h=history[c]||{course:c,weeks:{},attendedBase:0};const weeks={...(h.weeks||{})};
+async function saveWeek(){const {c,w,daily,val}=wEdit;const h=history[c]||{course:c,weeks:{}};const weeks={...(h.weeks||{})};
   const nh=val-daily;if(nh<0){toast('Günlük kayıtlar '+daily+' saat, önce günü düzenle');return}
   if(nh===0)delete weeks[w];else weeks[w]=nh;
   if(history[c])await db.collection('history').doc(c).update({weeks});else await db.collection('history').doc(c).set({...h,weeks});
   toast('Kaydedildi');closeSheet()}
 function closeSheet(){sheetKey=null;$('sheetHost').innerHTML=''}
 function drawSheet(){
-  const d=fromKey(sheetKey),list=SCHED[d.getDay()]||[],e=entries[sheetKey];
-  let rows=list.length?list.map(([c,h,tm])=>{const it=draft[c];let b='';for(let a=0;a<=h;a++){const on=it.status!=='off'&&+it.attended===a;b+=`<button type="button" class="${on?'on':''}${on&&a===0?' miss':''}" data-set="${c}" data-a="${a}">${a===0?'Girmedim':a===h?a+' (tam)':a}</button>`}
-    b+=`<button type="button" class="${it.status==='off'?'on off':''}" data-set="${c}" data-a="off">Ders yok</button>`;
-    return `<div class="crow"><div class="h"><b>${c}</b><span>${tm} · ${h} saat</span></div><div class="q">Kaç saat girdin?</div><div class="seg">${b}</div></div>`}).join('')
-    :'<div class="crow"><div class="q">Bu gün programda ders yok.</div></div>';
+  const d=fromKey(sheetKey),e=entries[sheetKey],list=dayList(d,e);
+  let rows=list.length?list.map(([c,h,tm])=>{const it=draft[c],off=it.status==='off',id=esc(c);let b='';for(let a=0;a<=h;a++){const on=!off&&+it.attended===a;b+=`<button type="button" class="${on?'on':''}${on&&a===0?' miss':''}" data-set="${id}" data-a="${a}">${a===0?'Girmedim':a===h?a+' (tam)':a}</button>`}
+    b+=`<button type="button" class="${off?'on off':''}" data-set="${id}" data-a="off">Ders yok</button>`;
+    const o=it.off||'drop',ob=off?`<div class="offbox"><div class="q">Bu derste nasıl yazılıyor?</div><div class="seg">${Object.keys(OFF).map(k=>`<button type="button" class="${o===k?'on':''}${o===k&&k==='absent'?' miss':''}" data-act="off" data-v="${k}|${id}">${OFF[k]}</button>`).join('')}</div></div>`:'';
+    return `<div class="crow"><div class="h"><b>${esc(nameOf(c))}</b><span>${tm?tm+' · ':''}${h} saat</span></div><div class="q">Kaç saat girdin?</div><div class="seg">${b}</div>${ob}</div>`}).join('')
+    :`<div class="crow"><div class="q">${inTerm(d)?'Bu gün programda ders yok.':'Bu gün dönemin dışında.'}</div></div>`;
   $('sheetHost').innerHTML=`<div class="sheet-bg" data-close="1"><div class="sheet" role="dialog" aria-label="Yoklama">
-    <div class="dnav"><button type="button" data-nav="-1" aria-label="Önceki gün">‹</button><div class="dt"><b>${nice(d)}</b><span>${weekOf(d)}. hafta${e?' · kayıtlı':''}</span></div><button type="button" data-nav="1" aria-label="Sonraki gün">›</button></div>
+    <div class="dnav"><button type="button" data-nav="-1" aria-label="Önceki gün">‹</button><div class="dt"><b>${nice(d)}</b><span>${inTerm(d)?weekOf(d)+'. hafta':'dönem dışı'}${e?' · kayıtlı':''}</span></div><button type="button" data-nav="1" aria-label="Sonraki gün">›</button></div>
     ${sheetKey<TRACK_FROM?'<div class="q">Bu tarihin haftası toplam olarak girildi. Buradan kaydedersen o haftanın sayısına eklenir. Sadece haftalık sayıyı düzeltmek için tablodaki hücreye dokun.</div>':''}
     ${rows}
     <div class="btns">${e?`<button class="btn danger" type="button" data-del="1">${confirmDel?'Silmeyi onayla':'Kaydı sil'}</button>`:''}<button class="btn" type="button" data-close="1">Vazgeç</button>${list.length?'<button class="btn primary" type="button" data-save="1">Kaydet</button>':''}</div>
@@ -384,37 +503,100 @@ async function del(){
 }
 function toast(m){const t=document.createElement('div');t.className='toast';t.textContent=m;document.body.appendChild(t);setTimeout(()=>t.remove(),2200)}
 
-// başlangıç değerleri
-function openSettings(){syncLims();
-  $('sheetHost').innerHTML=`<div class="sheet-bg" data-close="1"><div class="sheet" role="dialog" aria-label="Ders ayarları">
-   <h3>Ders ayarları</h3>
-   <div class="q"><b>Hak:</b> o dersin toplam devamsızlık hakkı (saat). Varsayılan haftalık saat × 12 × %30, istediğin gibi değiştir.<br><b>Girilen:</b> takip başlamadan önce (13 Ekim'e kadar) derse girdiğin toplam saat.</div>
-   <div class="settings">${COURSES.map(({c,lim,def})=>`<div class="srow"><b>${c}</b><span style="display:flex;gap:10px;align-items:center">
-     <label for="lim-${c}" class="q" style="display:flex;flex-direction:column;align-items:flex-end;gap:2px">Hak${lim!==def?` <span>(vars. ${def})</span>`:''}<input id="lim-${c}" type="number" min="0" step="1" inputmode="numeric" value="${lim}"></label>
-     <label for="base-${c}" class="q" style="display:flex;flex-direction:column;align-items:flex-end;gap:2px">Girilen<input id="base-${c}" type="number" min="0" step="1" inputmode="numeric" value="${(history[c]&&history[c].attendedBase)||0}"></label></span></div>`).join('')}</div>
-   <div class="btns"><button class="btn" type="button" data-close="1">Vazgeç</button><button class="btn primary" type="button" data-savebase="1">Kaydet</button></div></div></div>`;
-}
-async function saveBase(){
-  if(!db){toast('Kayıt bağlantısı yok');return}
-  try{for(const x of COURSES){const c=x.c;const v=Math.max(0,parseInt($('base-'+c).value||'0',10)||0);
-      let L=parseInt($('lim-'+c).value,10);if(isNaN(L)||L<0)L=x.def;
-      const patch={attendedBase:v,limit:L===x.def?null:L};const ref=db.collection('history').doc(c);
-      if(history[c])await ref.update(patch);else await ref.set({course:c,weeks:{},...patch})}
-    toast('Kaydedildi');closeSheet()}catch(e){toast('Kaydedilemedi')}
-}
+// dersler
+let cd=null,confirmCourse=false;
+const sheet=(label,body)=>{$('sheetHost').innerHTML=`<div class="sheet-bg" data-close="1"><div class="sheet" role="dialog" aria-label="${label}">${body}</div></div>`};
+const field=(label,attrs,val)=>`<label class="field">${label}<input ${attrs} value="${esc(val)}"></label>`;
+function openSettings(){applySettings();
+  const act=settings.courses.filter(x=>!x.deleted),del=settings.courses.filter(x=>x.deleted);
+  sheet('Dersler',`<h3>Dersler</h3><div class="q">${esc(settings.name)} · düzenlemek için derse dokun.</div>
+   <div class="settings">${act.map(x=>{const k=COURSES.find(y=>y.c===x.id);return `<button type="button" class="srow" data-act="course" data-v="${esc(x.id)}"><span><b>${esc(x.name)}</b><span class="q">Haftada ${k.w} saat · ${x.mode==='hours'?'elle girildi':`%${x.pct} × ${x.pctWeeks} hafta`}</span></span><b class="num">${k.lim} saat</b></button>`}).join('')||'<div class="q">Henüz ders yok.</div>'}</div>
+   <button class="btn" type="button" data-act="course" data-v="">+ Ders ekle</button>
+   ${del.length?`<div class="label">Silinen dersler</div><div class="settings">${del.map(x=>`<div class="srow"><b>${esc(x.name)}</b><button class="btn" type="button" data-act="undel" data-v="${esc(x.id)}">Geri al</button></div>`).join('')}</div>`:''}
+   <div class="btns"><button class="btn primary" type="button" data-close="1">Kapat</button></div>`)}
+function openCourse(id){const x=settings.courses.find(y=>y.id===id);confirmCourse=false;
+  cd=x?JSON.parse(JSON.stringify(x)):{id:null,name:'',slots:[{day:1,start:'09:30',h:3}],mode:'pct',pct:30,pctWeeks:12,limit:null,off:'drop'};cd.from=keyOf(logicalToday());cd.apply=x&&cd.from>settings.start?'from':'all';drawCourse()}
+const slotsText=L=>L.map(s=>`${DAYS[s.day]} ${s.start} (${s.h} saat)`).join(', ');
+function limText(){const w=cd.slots.reduce((a,s)=>a+(+s.h||0),0);return cd.mode==='pct'?`Haftada ${w} saat × ${+cd.pctWeeks||0} hafta × %${+cd.pct||0} = ${pctLimit(w,+cd.pctWeeks||0,+cd.pct||0)} saat hak (aşağı yuvarlanır)`:`Haftada ${w} saat ders. Hakkı saat olarak sen yazıyorsun.`}
+function drawCourse(){const seg=(f,o)=>`<div class="seg">${Object.keys(o).map(k=>`<button type="button" class="${cd[f]===k?'on':''}" data-act="cset" data-v="${f}|${k}">${o[k]}</button>`).join('')}</div>`;
+  sheet('Ders',`<h3>${cd.id?'Dersi düzenle':'Ders ekle'}</h3>
+   ${field('Ders adı','data-f="name" type="text" maxlength="30" autocapitalize="characters" autocorrect="off"',cd.name)}
+   <div class="label">Ders saatleri</div>
+   ${cd.slots.map((s,i)=>`<div class="frow"><label class="field">Gün<select data-f="slots.${i}.day">${[1,2,3,4,5,6,0].map(d=>`<option value="${d}"${+s.day===d?' selected':''}>${DAYS[d]}</option>`).join('')}</select></label>${field('Başlangıç',`data-f="slots.${i}.start" type="time"`,s.start)}<div style="flex:0 0 58px;display:flex">${field('Saat',`data-f="slots.${i}.h" type="number" min="1" max="12" inputmode="numeric"`,s.h)}</div><button type="button" class="x" data-act="rmslot" data-v="${i}" aria-label="Bu saati sil">×</button></div>`).join('')}
+   <button class="btn" type="button" data-act="addslot">+ Gün ekle</button>
+   ${cd.id?`<div class="label">Gün ve saat değişikliği</div>${seg('apply',{from:'Şu tarihten itibaren',all:'Tüm dönem'})}
+   ${cd.apply==='from'?field('Yeni program başlangıcı','data-f="from" type="date"',cd.from)+'<div class="q">Bu tarihten önceki günler eski programla kalır.</div>':'<div class="q">Geçmişteki işaretlenmemiş günler de yeni programa göre hesaplanır.</div>'}
+   ${(cd.old||[]).map(o=>`<div class="q">${nice(fromKey(o.until))} öncesi: ${slotsText(o.slots)}</div>`).join('')}`:''}
+   <div class="label">Devamsızlık hakkı</div>${seg('mode',{pct:'Yüzdeyle hesapla',hours:'Saat gir'})}
+   ${cd.mode==='pct'?`<div class="frow">${field('Yüzde (%)','data-f="pct" type="number" min="0" max="100" inputmode="decimal"',cd.pct)}${field('Kaç hafta üzerinden','data-f="pctWeeks" type="number" min="1" max="30" inputmode="numeric"',cd.pctWeeks)}</div>`:field('Hak (saat)','data-f="limit" type="number" min="0" inputmode="numeric" placeholder="örn. 21"',cd.limit)}
+   <div class="q" id="limTxt">${limText()}</div>
+   <div class="label">Ders yapılmazsa varsayılan</div>${seg('off',OFF)}
+   <div class="q">"Ders yok" seçtiğinde bu şık hazır gelir, o gün için değiştirebilirsin.</div>
+   <div class="btns">${cd.id?`<button class="btn danger" type="button" data-act="delcourse">${confirmCourse?'Silmeyi onayla':'Dersi sil'}</button>`:''}<button class="btn" type="button" data-act="courses">Vazgeç</button><button class="btn primary" type="button" data-act="savecourse">Kaydet</button></div>`)}
+const okNum=(v,a,b,int=true)=>v!==''&&v!=null&&isFinite(v)&&+v>=a&&+v<=b&&(!int||Number.isInteger(+v));
+function saveCourse(){const x={...cd,name:cd.name.trim()};
+  if(!x.name){toast('Ders adını yaz');return}
+  if(settings.courses.some(y=>!y.deleted&&y.id!==x.id&&y.name.toLocaleLowerCase('tr')===x.name.toLocaleLowerCase('tr'))){toast('Bu isimde ders var');return}
+  if(!x.slots.length||x.slots.some(s=>!/^\d\d:\d\d/.test(s.start)||!okNum(s.h,1,12))){toast('Gün ve saatleri kontrol et');return}
+  if(x.mode==='pct'&&(!okNum(x.pct,0,100,false)||!okNum(x.pctWeeks,1,30))){toast('Yüzde ve haftayı kontrol et');return}
+  if(x.mode==='hours'&&!okNum(x.limit,0,999)){toast('Hakkı saat olarak yaz');return}
+  x.slots=x.slots.map(s=>({day:+s.day,start:s.start.slice(0,5),h:+s.h}));
+  x.pct=okNum(x.pct,0,100,false)?+x.pct:30;x.pctWeeks=okNum(x.pctWeeks,1,30)?+x.pctWeeks:12;x.limit=okNum(x.limit,0,999)?+x.limit:null;
+  const {apply,from}=x,prev=settings.courses.find(y=>y.id===x.id);delete x.apply;delete x.from;
+  if(apply==='all')delete x.old;
+  else if(JSON.stringify(prev.slots)!==JSON.stringify(x.slots)){
+    if(!isDay(from)||from<=settings.start||!inTerm(fromKey(from))){toast('Tarih dönemin içinde olmalı');return}
+    const d=fromKey(from);d.setDate(d.getDate()-1);
+    x.old=[...(prev.old||[]).filter(o=>o.until<from),{until:from,slots:slotsOn(prev,keyOf(d))}]}
+  if(x.id)settings.courses=settings.courses.map(y=>y.id===x.id?x:y);else{x.id=newId('d');settings.courses.push(x)}
+  persist();render();toast('Kaydedildi');openSettings()}
+function setDeleted(id,v){settings.courses.find(y=>y.id===id).deleted=v;persist();render();openSettings()}
+
+// dönemler
+let td=null;
+function openTerms(){td={name:settings.name,start:settings.start,weeks:settings.weeks,track:TRACK_FROM,isNew:false};drawTerm()}
+function endText(){if(!isDay(td.start)||!okNum(td.weeks,1,30))return '';const d=mondayOf(fromKey(td.start));const a=nice(d);d.setDate(d.getDate()+td.weeks*7-1);return `${a} – ${nice(d)} ${d.getFullYear()} (bitiş otomatik)`}
+function drawTerm(){
+  sheet('Dönem',`<h3>${td.isNew?'Yeni dönem':'Dönem'}</h3>
+   ${td.isNew?'<div class="q">Şimdiki dönemin kayıtları saklanır, istediğin zaman geri dönebilirsin.</div>':''}
+   ${field('Dönem adı','data-t="name" type="text" maxlength="30" placeholder="örn. 2027 Bahar"',td.name)}
+   <div class="frow">${field('İlk hafta başlangıcı','data-t="start" type="date"',td.start)}<div style="flex:0 0 96px;display:flex">${field('Hafta sayısı','data-t="weeks" type="number" min="1" max="30" inputmode="numeric"',td.weeks)}</div></div>
+   <div class="q" id="endTxt">${endText()}</div>
+   ${td.isNew?'':field('Günlük takip başlangıcı','data-t="track" type="date"',td.track)+'<div class="q">Bu tarihten önceki günler "işaretlenmemiş" olarak listelenmez.</div>'}
+   <div class="btns"><button class="btn" type="button" data-close="1">Vazgeç</button><button class="btn primary" type="button" data-act="saveterm">${td.isNew?'Dönemi aç':'Kaydet'}</button></div>
+   ${td.isNew?'':`${terms.length?`<div class="label">Diğer dönemler</div><div class="settings">${terms.map(t=>`<div class="srow"><span><b>${esc(t.settings.name)}</b><span class="q">${t.settings.courses.filter(x=>!x.deleted).length} ders · ${Object.keys(t.entries).length} günlük kayıt</span></span><button class="btn" type="button" data-act="switch" data-v="${esc(t.settings.id)}">Geç</button></div>`).join('')}</div>`:''}
+   <button class="btn" type="button" data-act="newterm">+ Yeni dönem</button>`}`)}
+function saveTerm(){const name=td.name.trim(),day=/^\d{4}-\d\d-\d\d$/;
+  if(!name){toast('Dönem adını yaz');return}
+  if(!day.test(td.start)||!okNum(td.weeks,1,30)){toast('Tarih ve hafta sayısını kontrol et');return}
+  const start=mondayKey(fromKey(td.start));
+  if(td.isNew){if(hasData())terms.push({history,entries,settings});history={};entries={};settings={...emptyTerm(),name,start,track:start,weeks:+td.weeks}}
+  else{const moved=td.track===settings.start;settings={...settings,name,start,weeks:+td.weeks,track:moved||!day.test(td.track)||td.track<start?start:td.track}}
+  resetView();persist();render();toast('Kaydedildi');if(settings.courses.length)closeSheet();else openSettings()}
+function switchTerm(id){const i=terms.findIndex(t=>t.settings.id===id);if(i<0)return;const [t]=terms.splice(i,1);
+  if(hasData())terms.push({history,entries,settings});({history,entries,settings}=t);resetView();persist();render();closeSheet();toast(settings.name+' açıldı')}
+const ACT={courses:openSettings,course:openCourse,savecourse:saveCourse,undel:id=>setDeleted(id,false),
+  delcourse:()=>{if(!confirmCourse){confirmCourse=true;drawCourse()}else setDeleted(cd.id,true)},
+  addslot:()=>{const l=cd.slots[cd.slots.length-1];cd.slots.push({day:l?(+l.day+1)%7:1,start:l?l.start:'09:30',h:l?l.h:3});drawCourse()},
+  rmslot:i=>{cd.slots.splice(+i,1);drawCourse()},cset:v=>{const [f,k]=v.split('|');cd[f]=k;drawCourse()},
+  off:v=>{const i=v.indexOf('|');draft[v.slice(i+1)].off=v.slice(0,i);drawSheet()},
+  term:openTerms,saveterm:saveTerm,switch:switchTerm,newterm:()=>{td={name:'',start:mondayKey(new Date()),weeks:settings.weeks,isNew:true};drawTerm()}};
+document.addEventListener('input',e=>{const f=e.target.dataset.f,t=e.target.dataset.t;if(t){td[t]=e.target.value;$('endTxt').textContent=endText();return}if(!f)return;
+  const p=f.split('.');if(p.length===3)cd.slots[+p[1]][p[2]]=e.target.value;else cd[f]=e.target.value;const l=$('limTxt');if(l)l.textContent=limText()});
 
 // excel
 async function exportXlsx(){
   if(!window.XLSX){toast('Excel kütüphanesi yüklenemedi');return}
-  syncLims();const {abs,att,tot}=compute();const XL=window.XLSX;
-  const names=['Birinci','İkinci','Üçüncü','Dördüncü','Beşinci','Altıncı','Yedinci','Sekizinci','Dokuzuncu','Onuncu','Onbirinci','Onikinci','Onüçüncü','Ondördüncü'];
+  applySettings();const {abs,att,tot}=compute();const XL=window.XLSX;
+  const ord=['Birinci','İkinci','Üçüncü','Dördüncü','Beşinci','Altıncı','Yedinci','Sekizinci','Dokuzuncu','Onuncu','Onbirinci','Onikinci','Onüçüncü','Ondördüncü'];
+  const names=Array.from({length:WEEKS},(_,i)=>ord[i]||(i+1)+'.');
   const aoa=[['Devamsızlık (saat)'],['Ders',...names.map(n=>n+' Hafta'),'Toplam','Limit','Kalan','Girilen Saat']];
-  COURSES.forEach(({c,lim})=>{const r=[c];for(let i=1;i<=WEEKS;i++){const v=abs[c][i];r.push(v?v:null)}r.push(tot[c],lim,lim-tot[c],att[c]);aoa.push(r)});
-  const ws=XL.utils.aoa_to_sheet(aoa);
-  COURSES.forEach(({c,lim},i)=>{const r=i+3;ws['P'+r]={t:'n',v:tot[c],f:`SUM(B${r}:O${r})`};ws['R'+r]={t:'n',v:lim-tot[c],f:`Q${r}-P${r}`}});
+  COURSES.forEach(({c,n,lim})=>{const r=[n];for(let i=1;i<=WEEKS;i++){const v=abs[c][i];r.push(v?v:null)}r.push(tot[c],lim,lim-tot[c],att[c]);aoa.push(r)});
+  const ws=XL.utils.aoa_to_sheet(aoa),col=XL.utils.encode_col,cW=col(WEEKS),cT=col(WEEKS+1),cL=col(WEEKS+2),cK=col(WEEKS+3);
+  COURSES.forEach(({c,lim},i)=>{const r=i+3;ws[cT+r]={t:'n',v:tot[c],f:`SUM(B${r}:${cW}${r})`};ws[cK+r]={t:'n',v:lim-tot[c],f:`${cL}${r}-${cT}${r}`}});
   ws['!merges']=[{s:{r:0,c:0},e:{r:0,c:1}}];ws['!cols']=[{wch:11},...names.map(()=>({wch:12})),{wch:8},{wch:7},{wch:7},{wch:12}];
   const g=[['Tarih','Gün','Hafta','Ders','Programdaki saat','Girilen saat','Devamsızlık','Durum']];
-  Object.keys(entries).sort().forEach(k=>{const d=fromKey(k),e=entries[k];for(const c in (e.items||{})){const it=e.items[c];const off=it.status==='off';const a=off?0:+it.attended||0,s=+it.sched||0;g.push([k,DAYS[d.getDay()],weekOf(d),c,s,off?null:a,off?0:s-a,off?'Ders yapılmadı':a===0?'Girmedim':a<s?'Kısmen':'Girdim'])}});
+  Object.keys(entries).sort().forEach(k=>{const d=fromKey(k),e=entries[k];for(const c in (e.items||{})){const it=e.items[c];const off=it.status==='off',r=calc(it);g.push([k,DAYS[d.getDay()],weekOf(d),nameOf(c),+it.sched||0,off&&!r.s?null:r.a,r.s-r.a,off?'Ders yapılmadı'+(r.s?' ('+OFF[it.off].toLocaleLowerCase('tr')+')':''):r.a===0?'Girmedim':r.a<r.s?'Kısmen':'Girdim'])}});
   const ws2=XL.utils.aoa_to_sheet(g);ws2['!cols']=[{wch:11},{wch:10},{wch:6},{wch:9},{wch:15},{wch:11},{wch:11},{wch:14}];
   const wb=XL.utils.book_new();XL.utils.book_append_sheet(wb,ws,'Devamsızlık');XL.utils.book_append_sheet(wb,ws2,'Günlük');
   const data=XL.write(wb,{bookType:'xlsx',type:'array'});
@@ -422,34 +604,37 @@ async function exportXlsx(){
 }
 
 document.addEventListener('click',e=>{
-  const el=e.target.closest('[data-wk],[data-wstep],[data-wsave],[data-cal],[data-cloudsave],[data-cloudrestore],[data-open],[data-card],[data-set],[data-nav],[data-save],[data-del],[data-savebase],[data-close]');
+  const el=e.target.closest('[data-act],[data-calmode],[data-calw],[data-wk],[data-wstep],[data-wsave],[data-cal],[data-cloudsave],[data-cloudrestore],[data-open],[data-card],[data-set],[data-nav],[data-save],[data-del],[data-close]');
   if(!el)return;
+  if(el.dataset.act){ACT[el.dataset.act](el.dataset.v);return}
   if(el.dataset.close&&e.target!==el&&el.classList.contains('sheet-bg'))return;
   if(el.dataset.cloudsave){const repo=$('cloud-repo').value.trim(),token=$('cloud-token').value.trim();if(!/^[\w.-]+\/[\w.-]+$/.test(repo)||!token){toast('Repo ve token gerekli');return}const old=cloudCfg()||{};setCloudCfg({...old,repo,token});closeSheet();cloudBackup(true);return}
   if(el.dataset.cloudrestore){if(confirmRestore!==el){confirmRestore=el;el.textContent='Emin misin? Dokun';return}const repo=$('cloud-repo').value.trim(),token=$('cloud-token').value.trim();if(repo&&token){const old=cloudCfg()||{};setCloudCfg({...old,repo,token})}cloudRestore(el.dataset.cloudrestore);return}
   if(el.dataset.wk){const [c,w]=el.dataset.wk.split('|');openWeek(c,+w);return}
   if(el.dataset.wstep){wEdit.val=Math.min(wEdit.max,Math.max(0,wEdit.val+Number(el.dataset.wstep)));$('wval').textContent=wEdit.val;return}
   if(el.dataset.wsave){saveWeek();return}
+  if(el.dataset.calmode){calMode=el.dataset.calmode;try{localStorage.setItem('yoklama_calmode',calMode)}catch(_){}renderCal();return}
+  if(el.dataset.calw){calWeek=new Date(calWeek);calWeek.setDate(calWeek.getDate()+7*Number(el.dataset.calw));renderCal();return}
   if(el.dataset.cal){calMonth=new Date(calMonth.getFullYear(),calMonth.getMonth()+Number(el.dataset.cal),1);renderCal();return}
   if(el.dataset.open){openSheet(el.dataset.open);return}
   if(el.dataset.card){openCard=openCard===el.dataset.card?null:el.dataset.card;render();return}
-  if(el.dataset.set){const c=el.dataset.set,a=el.dataset.a;draft[c]=a==='off'?{...draft[c],status:'off',attended:0}:{...draft[c],status:'on',attended:+a};drawSheet();return}
+  if(el.dataset.set){const c=el.dataset.set,a=el.dataset.a;const it={...draft[c]};if(a==='off'){if(it.status!=='off')it.off=COURSES.find(x=>x.c===c).off;it.status='off';it.attended=0}else{it.status='on';it.attended=+a;delete it.off}draft[c]=it;drawSheet();return}
   if(el.dataset.nav){const d=fromKey(sheetKey);d.setDate(d.getDate()+Number(el.dataset.nav));openSheet(keyOf(d));return}
   if(el.dataset.save){save();return}
   if(el.dataset.del){del();return}
-  if(el.dataset.savebase){saveBase();return}
   if(el.dataset.close){closeSheet();return}
 });
 $('xlsxBtn').addEventListener('click',exportXlsx);
 $('setBtn').addEventListener('click',openSettings);
+$('termBtn').addEventListener('click',openTerms);
 ['gesturestart','gesturechange'].forEach(t=>document.addEventListener(t,e=>e.preventDefault(),{passive:false}));
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeSheet()});
 
 loadStore();render();renderCloud();
 $('cloudBtn').addEventListener('click',openCloud);
 {const c=cloudCfg();if(c&&c.token&&c.lastDay!==keyOf(new Date()))cloudBackup(false)}
-$('bakBtn').addEventListener('click',()=>saveBlob('yoklama_yedek_'+keyOf(new Date())+'.json',new Blob([JSON.stringify({history,entries},null,1)],{type:'application/json'})));
-$('bakIn').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;try{const o=JSON.parse(await f.text());if(!o.history||!o.entries)throw 0;history=o.history;entries=o.entries;persist();render();toast('Yedek yüklendi')}catch(_){toast('Dosya okunamadı')}e.target.value=''});
+$('bakBtn').addEventListener('click',()=>saveBlob('yoklama_yedek_'+keyOf(new Date())+'.json',new Blob([JSON.stringify(snapshot(),null,1)],{type:'application/json'})));
+$('bakIn').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;try{const o=JSON.parse(await f.text());if(!o.history||!o.entries)throw 0;applyData(o);persist();render();toast('Yedek yüklendi')}catch(_){toast('Dosya okunamadı')}e.target.value=''});
 </script>
 
 </body></html>
